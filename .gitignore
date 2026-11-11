@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+*.log
+
+# Local databases and backups
+data/
+!data/.gitkeep
+backups/
+!backups/.gitkeep
