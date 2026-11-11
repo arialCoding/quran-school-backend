@@ -1,9 +1,7 @@
 import { z } from "zod";
-import { isoDateSchema } from "../../shared/utils/schemas";
 import { passwordSchema, usernameSchema } from "../auth/auth.schemas";
+import { isoDateSchema, nameSchema as name, phoneSchema as phone } from "../../shared/utils/schemas";
 
-const name = z.string().trim().min(1).max(50);
-const phone = z.string().trim().regex(/^\+?[0-9\s-]{6,20}$/, "Invalid phone number");
 const email = z.string().trim().toLowerCase().email().max(254);
 const profession = z.string().trim().min(1).max(100);
 

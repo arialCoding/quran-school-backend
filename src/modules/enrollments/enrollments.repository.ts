@@ -1,0 +1,91 @@
+import { and, count, desc, eq, max } from "drizzle-orm";
+import type { DbExecutor } from "../../config/database";
+import { enrollments, groups } from "../../db/schema";
+
+export type NewEnrollment = typeof enrollments.$inferInsert;
+
+const viewColumns = {
+  id: enrollments.id,
+  studentId: enrollments.studentId,
+  groupId: enrollments.groupId,
+  groupName: groups.name,
+  startDate: enrollments.startDate,
+  endDate: enrollments.endDate,
+  status: enrollments.status,
+};
+
+export function createEnrollmentRepository(db: DbExecutor) {
+  return {
+    create(values: NewEnrollment) {
+      return db.insert(enrollments).values(values).returning({ id: enrollments.id }).get();
+    },
+
+    findById(id: number) {
+      return db.select().from(enrollments).where(eq(enrollments.id, id)).get();
+    },
+
+    findViewById(id: number) {
+      return db
+        .select(viewColumns)
+        .from(enrollments)
+        .innerJoin(groups, eq(enrollments.groupId, groups.id))
+        .where(eq(enrollments.id, id))
+        .get();
+    },
+
+    findActiveByStudent(studentId: number) {
+      return db
+        .select()
+        .from(enrollments)
+        .where(and(eq(enrollments.studentId, studentId), eq(enrollments.status, "ACTIVE")))
+        .get();
+    },
+
+    countActiveInGroup(groupId: number): number {
+      return (
+        db
+          .select({ total: count() })
+          .from(enrollments)
+          .where(and(eq(enrollments.groupId, groupId), eq(enrollments.status, "ACTIVE")))
+          .get()?.total ?? 0
+      );
+    },
+
+    latestEndDate(studentId: number): string | null {
+      return (
+        db
+          .select({ last: max(enrollments.endDate) })
+          .from(enrollments)
+          .where(eq(enrollments.studentId, studentId))
+          .get()?.last ?? null
+      );
+    },
+
+    listByStudent(studentId: number) {
+      return db
+        .select(viewColumns)
+        .from(enrollments)
+        .innerJoin(groups, eq(enrollments.groupId, groups.id))
+        .where(eq(enrollments.studentId, studentId))
+        .orderBy(desc(enrollments.startDate), desc(enrollments.id))
+        .all();
+    },
+
+    end(id: number, endDate: string): void {
+      db.update(enrollments)
+        .set({ status: "COMPLETED", endDate })
+        .where(eq(enrollments.id, id))
+        .run();
+    },
+
+    /** Ends the student's active enrollment, if any. Returns its id. */
+    endActiveByStudent(studentId: number, endDate: string): number | undefined {
+      return db
+        .update(enrollments)
+        .set({ status: "COMPLETED", endDate })
+        .where(and(eq(enrollments.studentId, studentId), eq(enrollments.status, "ACTIVE")))
+        .returning({ id: enrollments.id })
+        .get()?.id;
+    },
+  };
+}

@@ -13,7 +13,8 @@ import { createAuthRouter } from "./modules/auth/auth.routes";
 import { sendSuccess } from "./shared/utils/response";
 import { createTeacherRouter } from "./modules/teachers/teachers.routes";
 import { createGroupRouter } from "./modules/groups/groups.routes";
-
+import { createEnrollmentRouter } from "./modules/enrollments/enrollments.routes";
+import { createStudentRouter } from "./modules/students/students.routes";
 
 export function createApp(db: AppDatabase): Express {
   const app = express();
@@ -43,6 +44,8 @@ export function createApp(db: AppDatabase): Express {
   api.use("/auth", createAuthRouter({ repo: authRepository, authenticate }));
   api.use("/teachers", createTeacherRouter({ db, authenticate }));
   api.use("/groups", createGroupRouter({ db, authenticate }));
+  api.use("/students", createStudentRouter({ db, authenticate }));
+  api.use(createEnrollmentRouter({ db, authenticate }));
 
   app.use("/api/v1", api);
 
