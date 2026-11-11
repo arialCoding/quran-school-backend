@@ -7,6 +7,8 @@ import { createAuditRepository } from "../audit/audit.repository";
 import { createAuthRepository } from "../auth/auth.repository";
 import { createTeacherRepository } from "./teachers.repository";
 import type { CreateTeacherInput, UpdateTeacherInput } from "./teachers.schemas";
+import { createTeacherGroupRepository } from "../groups/teacherGroups.repository";
+
 
 function must<T>(row: T | undefined): T {
   if (!row) throw new NotFoundError("Teacher not found", "TEACHER_NOT_FOUND");
@@ -54,6 +56,11 @@ export function createTeacherService(db: AppDatabase) {
 
     get(id: number) {
       return must(createTeacherRepository(db).findById(id));
+    },
+
+    groups(id: number) {
+      must(createTeacherRepository(db).findById(id));
+      return createTeacherGroupRepository(db).listGroupsOfTeacher(id);
     },
 
     update(actorId: number, id: number, input: UpdateTeacherInput) {

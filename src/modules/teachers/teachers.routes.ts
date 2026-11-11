@@ -26,6 +26,7 @@ export function createTeacherRouter({ db, authenticate }: Deps): Router {
   router.post("/", validate(createTeacherSchema), controller.create);
   router.get("/", validate(listQuerySchema, "query"), controller.list);
   router.get("/:id", idParam, controller.get);
+  router.get("/:id/groups", idParam, controller.groups);
   router.patch("/:id", idParam, validate(updateTeacherSchema), controller.update);
   router.patch("/:id/deactivate", idParam, controller.deactivate);
   router.post("/:id/reset-password", idParam, validate(resetPasswordSchema), controller.resetPassword);

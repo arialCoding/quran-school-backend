@@ -23,6 +23,10 @@ export function createTeacherController(service: TeacherService) {
       sendSuccess(res, service.get(idOf(req)));
     }),
 
+    groups: asyncHandler(async (req, res) => {
+      sendSuccess(res, service.groups(idOf(req)));
+    }),
+
     update: asyncHandler(async (req, res) => {
       const teacher = service.update(getAuth(req).userId, idOf(req), req.body as UpdateTeacherInput);
       sendSuccess(res, teacher, { message: "Teacher updated successfully" });

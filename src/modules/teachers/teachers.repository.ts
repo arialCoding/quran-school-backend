@@ -36,14 +36,23 @@ export function createTeacherRepository(db: DbExecutor) {
         .get();
     },
 
+    findByUserId(userId: number) {
+      return db
+        .select(teacherColumns)
+        .from(teachers)
+        .innerJoin(users, eq(teachers.userId, users.id))
+        .where(eq(teachers.userId, userId))
+        .get();
+    },
+
     list(params: { search?: string; limit: number; offset: number }) {
       const pattern = params.search ? `%${params.search}%` : undefined;
       const where = pattern
         ? or(
-            like(teachers.firstName, pattern),
-            like(teachers.lastName, pattern),
-            like(users.username, pattern),
-          )
+          like(teachers.firstName, pattern),
+          like(teachers.lastName, pattern),
+          like(users.username, pattern),
+        )
         : undefined;
 
       const items = db
