@@ -808,25 +808,42 @@ Group response adds `"groupId"` and `"studentCount"`.
 `totalRecordedVerses` is recorded activity, not unique memorized verses. Unique/overlap-aware progress is not part of Phase 7.
 
 # 9. Attendance & Sessions
-
 ## 9.1 Create session
 
 `POST /sessions`
 
 **Permission:** ADMIN / Assigned Teacher
 
-Request:
+Request (teacher):
 
-```json
 {
   "groupId": 3,
   "sessionDate": "2026-11-06",
   "startTime": "09:00",
   "endTime": "10:30"
 }
-```
 
-Response: 201 with the created session.
+Request (admin with optional teacher attribution):
+
+{
+  "groupId": 3,
+  "teacherId": 5,
+  "sessionDate": "2026-11-06",
+  "startTime": "09:00",
+  "endTime": "10:30"
+}
+
+Rules:
+
+- `sessionDate` is `YYYY-MM-DD` and must not be in the future.
+- `startTime` and `endTime` are optional, but must be supplied together.
+- Time format is `HH:MM` in 24-hour format.
+- When supplied, `startTime` must be before `endTime`.
+- For teachers, `teacherId` is derived from the session and any supplied value is ignored.
+- For admins, `teacherId` is optional. When supplied, the teacher must be assigned to the group.
+- Multiple sessions may exist for the same group and date.
+
+Response: 201 with the session object.
 
 ## 9.2 List group sessions
 
@@ -834,11 +851,12 @@ Response: 201 with the created session.
 
 **Permission:** ADMIN / Assigned Teacher
 
-Supports date filtering and pagination.
+Query parameters: `from`, `to`, `page`, `limit`.
+
+Response uses the standard paginated list shape.
 
 ## 9.3 Session object
 
-```json
 {
   "id": 10,
   "groupId": 3,
@@ -847,7 +865,8 @@ Supports date filtering and pagination.
   "startTime": "09:00",
   "endTime": "10:30"
 }
-```
+
+`teacherId` may be `null` for admin-created sessions.
 
 ## 9.4 Record attendance
 
@@ -857,38 +876,27 @@ Supports date filtering and pagination.
 
 Request:
 
-```json
 {
   "records": [
-    {
-      "studentId": 12,
-      "status": "PRESENT"
-    },
-    {
-      "studentId": 13,
-      "status": "ABSENT"
-    },
-    {
-      "studentId": 14,
-      "status": "LATE"
-    }
+    { "studentId": 12, "status": "PRESENT" },
+    { "studentId": 13, "status": "ABSENT" },
+    { "studentId": 14, "status": "LATE", "notes": "Arrived late" }
   ]
 }
-```
 
-This is a bulk operation.
+Rules:
 
-The backend validates that all students belong to the session's group and that the user is authorized.
+- `records` must contain between 1 and 500 entries.
+- Duplicate `studentId` values in one request are rejected with 400.
+- Every student must have an enrollment in the session's group covering the session date.
+- If any student already has attendance for the session, the entire request is rejected with 409 `ATTENDANCE_ALREADY_RECORDED`; no records are created.
+- Possible errors:
+  - `404 STUDENT_NOT_FOUND`
+  - `409 STUDENT_NOT_IN_GROUP`
+  - `409 ATTENDANCE_ALREADY_RECORDED`
 
-## 9.5 Get session attendance
+Response: 201.
 
-`GET /sessions/:id/attendance`
-
-**Permission:** ADMIN / Assigned Teacher
-
-Response:
-
-```json
 {
   "success": true,
   "data": {
@@ -899,34 +907,108 @@ Response:
         "studentName": "Ahmed Benali",
         "status": "PRESENT",
         "notes": null
-      },
+      }
+    ]
+  },
+  "message": "Attendance recorded successfully"
+}
+
+## 9.5 Get session attendance
+
+`GET /sessions/:id/attendance`
+
+**Permission:** ADMIN / Assigned Teacher
+
+Response:
+
+{
+  "success": true,
+  "data": {
+    "items": [
       {
-        "id": 2,
-        "studentId": 13,
-        "studentName": "Youssef Kaci",
-        "status": "ABSENT",
+        "id": 1,
+        "studentId": 12,
+        "studentName": "Ahmed Benali",
+        "status": "PRESENT",
         "notes": null
       }
     ]
   }
 }
-```
 
 ## 9.6 Update attendance
 
 `PATCH /attendance/:id`
 
-**Permission:** ADMIN / Authorized Teacher
+**Permission:** ADMIN / Assigned Teacher
 
-Request:
+Request (at least one field):
 
-```json
 {
   "status": "EXCUSED",
   "notes": "Medical reason"
 }
-```
 
+## 9.7 Student attendance history
+
+`GET /students/:id/attendance`
+
+**Permission:** ADMIN / Assigned Teacher
+
+Query parameters: `groupId`, `from`, `to`, `page`, `limit`.
+
+Response uses the standard paginated list shape. Each item:
+
+{
+  "id": 1,
+  "sessionId": 10,
+  "groupId": 3,
+  "groupName": "Group A",
+  "sessionDate": "2026-11-06",
+  "startTime": "09:00",
+  "endTime": "10:30",
+  "status": "PRESENT",
+  "notes": null
+}
+
+Teachers only receive attendance belonging to groups they are assigned to.
+
+## 9.8 Group attendance statistics
+
+`GET /groups/:id/attendance/stats`
+
+**Permission:** ADMIN / Assigned Teacher
+
+Query parameters: `from`, `to` (optional).
+
+Response:
+
+{
+  "success": true,
+  "data": {
+    "groupId": 3,
+    "from": null,
+    "to": null,
+    "totalSessions": 20,
+    "totalRecords": 300,
+    "present": 250,
+    "absent": 30,
+    "late": 15,
+    "excused": 5,
+    "attended": 265,
+    "eligible": 295,
+    "attendanceRate": 89.83
+  }
+}
+
+Rules:
+
+- `PRESENT` and `LATE` count as attended.
+- `ABSENT` counts as missed.
+- `EXCUSED` is excluded from the denominator.
+- `attendanceRate = attended / eligible × 100`, rounded to two decimals.
+- `totalSessions` is the number of distinct sessions with at least one attendance record.
+- `totalRecords` is the number of attendance records.
 ---
 
 # 10. Payments

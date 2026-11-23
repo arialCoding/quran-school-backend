@@ -7,3 +7,5 @@ export * from "./teacherGroups";
 export * from "./students";
 export * from "./enrollments";
 export * from "./memorization";
+export * from "./sessions";
+export * from "./attendance";

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, max } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNull, lte, max, or } from "drizzle-orm";
 import type { DbExecutor } from "../../config/database";
 import { enrollments, groups } from "../../db/schema";
 
@@ -38,6 +38,26 @@ export function createEnrollmentRepository(db: DbExecutor) {
         .select()
         .from(enrollments)
         .where(and(eq(enrollments.studentId, studentId), eq(enrollments.status, "ACTIVE")))
+        .get();
+    },
+
+    /**
+       * Returns the enrollment of `studentId` in `groupId` that covers `date`.
+       * Active enrollments have no end date; completed enrollments are historical.
+    */
+   
+    findCoveringByStudentAndGroup(studentId: number, groupId: number, date: string) {
+      return db
+        .select()
+        .from(enrollments)
+        .where(
+          and(
+            eq(enrollments.studentId, studentId),
+            eq(enrollments.groupId, groupId),
+            lte(enrollments.startDate, date),
+            or(isNull(enrollments.endDate), gte(enrollments.endDate, date)),
+          ),
+        )
         .get();
     },
 
