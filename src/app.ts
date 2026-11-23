@@ -15,6 +15,7 @@ import { createTeacherRouter } from "./modules/teachers/teachers.routes";
 import { createGroupRouter } from "./modules/groups/groups.routes";
 import { createEnrollmentRouter } from "./modules/enrollments/enrollments.routes";
 import { createStudentRouter } from "./modules/students/students.routes";
+import { createMemorizationRouter } from "./modules/memorization/memorization.routes";
 
 export function createApp(db: AppDatabase): Express {
   const app = express();
@@ -46,6 +47,7 @@ export function createApp(db: AppDatabase): Express {
   api.use("/groups", createGroupRouter({ db, authenticate }));
   api.use("/students", createStudentRouter({ db, authenticate }));
   api.use(createEnrollmentRouter({ db, authenticate }));
+  api.use(createMemorizationRouter({ db, authenticate }));
 
   app.use("/api/v1", api);
 

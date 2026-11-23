@@ -637,7 +637,6 @@ Request:
 Ending an enrollment must preserve historical records.
 
 ---
-
 # 8. Memorization
 
 Base endpoint: `/memorization`
@@ -651,8 +650,9 @@ Base endpoint: `/memorization`
   "teacherId": 5,
   "groupId": 3,
   "type": "NEW",
-  "surahNumber": 2,
+  "startSurahNumber": 2,
   "startVerse": 1,
+  "endSurahNumber": 2,
   "endVerse": 10,
   "evaluation": 4,
   "notes": "Good memorization",
@@ -661,7 +661,7 @@ Base endpoint: `/memorization`
 }
 ```
 
-Evaluation scale: 1–5, optional.
+`teacherId` may be `null` for admin-created records without teacher attribution.
 
 ## 8.2 Create memorization record
 
@@ -676,16 +676,27 @@ Request:
   "studentId": 12,
   "groupId": 3,
   "type": "NEW",
-  "surahNumber": 2,
+  "startSurahNumber": 2,
   "startVerse": 1,
+  "endSurahNumber": 2,
   "endVerse": 10,
   "evaluation": 4,
   "notes": "Good memorization",
-  "sessionDate": "2026-11-06"
+  "sessionDate": "2026-11-06",
+  "teacherId": 5
 }
 ```
 
-The backend determines the authenticated teacher ID from the session.
+- `teacherId` is optional and only used by admins. For teachers it is derived from the session and any supplied value is ignored.
+- The student must be actively enrolled in `groupId`.
+- `type` is `NEW` or `REVISION`.
+- `evaluation` is optional, integer 1–5.
+- `sessionDate` is `YYYY-MM-DD` and must not be in the future.
+- `startSurahNumber <= endSurahNumber`.
+- When the surahs are the same, `startVerse <= endVerse`.
+- Verse numbers must exist in the referenced surahs.
+
+Response: 201 with the created record.
 
 ## 8.3 List memorization records
 
@@ -703,7 +714,22 @@ Query parameters:
 - `page`
 - `limit`
 
-Teachers can only retrieve records associated with their assigned groups.
+Teachers only receive records belonging to groups they are currently assigned to.
+
+List response shape (consistent with the implemented list endpoints):
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [],
+    "page": 1,
+    "limit": 20,
+    "total": 0,
+    "totalPages": 0
+  }
+}
+```
 
 ## 8.4 Get memorization record
 
@@ -717,7 +743,69 @@ Teachers can only retrieve records associated with their assigned groups.
 
 **Permission:** ADMIN / Authorized Teacher
 
----
+Request: any subset of:
+
+```json
+{
+  "type": "REVISION",
+  "startSurahNumber": 2,
+  "startVerse": 255,
+  "endSurahNumber": 3,
+  "endVerse": 5,
+  "evaluation": 5,
+  "notes": null,
+  "sessionDate": "2026-11-07"
+}
+```
+
+`studentId`, `groupId`, and `teacherId` are immutable through this endpoint.
+
+## 8.6 Student memorization history
+
+`GET /students/:id/memorization`
+
+**Permission:** ADMIN / Assigned Teacher
+
+Supports `type`, `from`, `to`, `page`, `limit`.
+
+## 8.7 Group memorization history
+
+`GET /groups/:id/memorization`
+
+**Permission:** ADMIN / Assigned Teacher
+
+Supports `studentId`, `type`, `from`, `to`, `page`, `limit`.
+
+## 8.8 Memorization progress
+
+`GET /students/:id/memorization/progress`  
+`GET /groups/:id/memorization/progress`
+
+**Permission:** ADMIN / Assigned Teacher
+
+Query parameters: `from`, `to` (optional).
+
+Student response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "studentId": 12,
+    "from": "2026-01-01",
+    "to": "2026-11-30",
+    "newSessions": 10,
+    "revisionSessions": 5,
+    "totalSessions": 15,
+    "totalRecordedVerses": 120,
+    "averageEvaluation": 4.2
+  }
+}
+```
+
+Group response adds `"groupId"` and `"studentCount"`.
+
+`totalRecordedVerses` is recorded activity, not unique memorized verses. Unique/overlap-aware progress is not part of Phase 7.
 
 # 9. Attendance & Sessions
 

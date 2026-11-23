@@ -36,6 +36,13 @@
       "when": 1794430444244,
       "tag": "0004_students_enrollments",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795426426778,
+      "tag": "0005_memorization_records",
+      "breakpoints": true
     }
   ]
 }

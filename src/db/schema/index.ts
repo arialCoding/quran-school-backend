@@ -6,3 +6,4 @@ export * from "./groups";
 export * from "./teacherGroups";
 export * from "./students";
 export * from "./enrollments";
+export * from "./memorization";
