@@ -4,7 +4,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createAuthenticate } from "../../src/middleware/authenticate";
 import { authorize } from "../../src/middleware/authorize";
-import { authSessions, users } from "../../src/db/schema";
+import { authSessions, teachers, users } from "../../src/db/schema";
 import { createAuthRepository } from "../../src/modules/auth/auth.repository";
 import { createAuthService } from "../../src/modules/auth/auth.service";
 import { hashPassword } from "../../src/shared/utils/password";
@@ -31,6 +31,12 @@ beforeEach(() => {
       { username: TEACHER.username, passwordHash: teacherHash, role: "TEACHER" },
     ])
     .run();
+  const teacherUser = ctx.db.select().from(users).where(eq(users.username, TEACHER.username)).get();
+  if (!teacherUser) throw new Error("Teacher test user was not created");
+  ctx.db
+    .insert(teachers)
+    .values({ userId: teacherUser.id, firstName: "Test", lastName: "Teacher" })
+    .run();
 });
 
 const login = (creds: { username: string; password: string }) =>
@@ -44,7 +50,12 @@ describe("login", () => {
     const res = await login(ADMIN);
     expect(res.status).toBe(200);
     expect(typeof res.body.data.token).toBe("string");
-    expect(res.body.data.user).toEqual({ id: 1, username: "admin", role: "ADMIN" });
+    expect(res.body.data.user).toEqual({
+      id: 1,
+      username: "admin",
+      role: "ADMIN",
+      teacherId: null,
+    });
     expect(JSON.stringify(res.body)).not.toContain("argon2");
   });
 
@@ -86,7 +97,23 @@ describe("sessions", () => {
     const { token } = (await login(TEACHER)).body.data;
     const res = await me(token);
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ id: 2, username: "teacher", role: "TEACHER" });
+    expect(res.body.data).toEqual({
+      id: 2,
+      username: "teacher",
+      role: "TEACHER",
+      teacherId: 1,
+    });
+  });
+
+  it("includes the teacher profile ID in the login response", async () => {
+    const res = await login(TEACHER);
+    expect(res.status).toBe(200);
+    expect(res.body.data.user).toEqual({
+      id: 2,
+      username: "teacher",
+      role: "TEACHER",
+      teacherId: 1,
+    });
   });
 
   it("revokes the session on logout", async () => {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idSchema, isoDateSchema, listQuerySchema } from "../../shared/utils/schemas";
+import { idSchema, isoDateFilterSchema, isoDateSchema, listQuerySchema } from "../../shared/utils/schemas";
 
 const recordType = z.enum(["NEW", "REVISION"]);
 const surahNumber = z.number().int().min(1).max(114);
@@ -8,8 +8,8 @@ const evaluation = z.number().int().min(1).max(5);
 const notes = z.string().trim().max(2000);
 
 const dateRange = {
-  from: isoDateSchema.optional(),
-  to: isoDateSchema.optional(),
+  from: isoDateFilterSchema.optional(),
+  to: isoDateFilterSchema.optional(),
 };
 
 const validDateRange = (value: { from?: string; to?: string }) =>

@@ -17,8 +17,7 @@ export function createAuthController(service: AuthService) {
     }),
 
     me: asyncHandler(async (req, res) => {
-      const { userId, username, role } = getAuth(req);
-      sendSuccess(res, { id: userId, username, role });
+      sendSuccess(res, service.currentUser(getAuth(req)));
     }),
 
     changePassword: asyncHandler(async (req, res) => {

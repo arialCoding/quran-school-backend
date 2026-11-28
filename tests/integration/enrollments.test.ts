@@ -43,7 +43,7 @@ describe("enroll", () => {
 
     const twice = await h.enroll(s1.id, g2.id);
     expect(twice.status).toBe(409);
-    expect(twice.body.error.code).toBe("ALREADY_ENROLLED");
+    expect(twice.body.error.code).toBe("STUDENT_ALREADY_ENROLLED");
 
     const full = await h.enroll(s2.id, g1.id);
     expect(full.status).toBe(409);

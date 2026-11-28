@@ -15,6 +15,13 @@ export function createAuthService(repo: AuthRepository, sessionHours: number) {
   let dummyHash: Promise<string> | undefined;
   const getDummyHash = () => (dummyHash ??= hashPassword("not-a-real-password-1"));
 
+  const userPayload = (user: { id: number; username: string; role: "ADMIN" | "TEACHER" }) => ({
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    teacherId: user.role === "TEACHER" ? repo.findTeacherIdByUserId(user.id) ?? null : null,
+  });
+
   return {
     async login(username: string, password: string) {
       const user = repo.findUserByUsername(username);
@@ -33,8 +40,12 @@ export function createAuthService(repo: AuthRepository, sessionHours: number) {
       return {
         token, // returned only once; only its hash is stored
         expiresAt,
-        user: { id: user.id, username: user.username, role: user.role },
+        user: userPayload(user),
       };
+    },
+
+    currentUser(auth: AuthContext) {
+      return userPayload({ id: auth.userId, username: auth.username, role: auth.role });
     },
 
     logout(sessionId: number): void {

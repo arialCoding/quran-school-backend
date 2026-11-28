@@ -1,5 +1,5 @@
 import { and, eq, gt, isNull, ne } from "drizzle-orm";
-import { authSessions, type NewAuthSession, type NewUser, users } from "../../db/schema";
+import { authSessions, type NewAuthSession, type NewUser, teachers, users } from "../../db/schema";
 import type { DbExecutor } from "../../config/database";
 
 export function createAuthRepository(db: DbExecutor) {
@@ -10,6 +10,14 @@ export function createAuthRepository(db: DbExecutor) {
 
     findUserById(id: number) {
       return db.select().from(users).where(eq(users.id, id)).get();
+    },
+
+    findTeacherIdByUserId(userId: number) {
+      return db
+        .select({ id: teachers.id })
+        .from(teachers)
+        .where(eq(teachers.userId, userId))
+        .get()?.id;
     },
 
     adminExists(): boolean {

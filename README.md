@@ -6,7 +6,16 @@ See the technical design document for the full specification.
 ## Status
 
 - [x] Phase 1: Project initialization
-- [ ] Phase 2: Database configuration
+- [x] Phase 2: Database configuration
+- [x] Phase 3: Authentication & initial administrator
+- [x] Phase 4: Teacher management
+- [x] Phase 5: Group management
+- [x] Phase 6: Student management
+- [x] Phase 7: Memorization tracking
+- [x] Phase 8: Attendance management
+- [x] Phase 9: Payment management
+- [x] Phase 10: Reports & statistics
+- [ ] Phase 11: Backup & restoration
 
 ## Getting started
 

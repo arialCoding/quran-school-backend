@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idSchema, isoDateSchema, listQuerySchema } from "../../shared/utils/schemas";
+import { idSchema, isoDateFilterSchema, isoDateSchema, listQuerySchema } from "../../shared/utils/schemas";
 
 const timeSchema = z
   .string()
@@ -9,8 +9,8 @@ const attendanceStatus = z.enum(["PRESENT", "ABSENT", "LATE", "EXCUSED"]);
 const notes = z.string().trim().max(1000);
 
 const dateRange = {
-  from: isoDateSchema.optional(),
-  to: isoDateSchema.optional(),
+  from: isoDateFilterSchema.optional(),
+  to: isoDateFilterSchema.optional(),
 };
 
 const validDateRange = (value: { from?: string; to?: string }) =>

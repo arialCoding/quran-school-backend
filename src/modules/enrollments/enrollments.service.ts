@@ -49,7 +49,7 @@ export function createEnrollmentService(db: AppDatabase) {
       throw new ConflictError("Archived students cannot be enrolled", "STUDENT_ARCHIVED");
     }
     if (r.enrollments.findActiveByStudent(input.studentId)) {
-      throw new ConflictError("Student already has an active enrollment", "ALREADY_ENROLLED");
+      throw new ConflictError("Student already has an active enrollment", "STUDENT_ALREADY_ENROLLED");
     }
     assertGroupCanTakeStudent(r, input.groupId);
 

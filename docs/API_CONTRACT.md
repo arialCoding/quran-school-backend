@@ -1114,6 +1114,8 @@ Administrator response:
 
 Teacher responses contain only statistics for their assigned groups. Financial metrics must be omitted.
 
+Dashboard metrics are calculated for the current calendar month. Teacher responses omit `totalTeachers` and `monthlyIncomeMinor`, and all returned metrics are scoped to the teacher's assigned groups.
+
 ## 11.2 Memorization report
 
 `GET /reports/memorization`
@@ -1146,6 +1148,8 @@ Response:
 
 `totalRecordedVerses` represents recorded activity, not necessarily unique memorized verses.
 
+When `month` and/or `year` are omitted, the backend uses the current month/year. Teacher results are restricted to the teacher's assigned groups.
+
 ## 11.3 Attendance report
 
 `GET /reports/attendance`
@@ -1176,6 +1180,8 @@ Response:
 ```
 
 The attendance rate excludes excused sessions from the denominator.
+
+When `month` and/or `year` are omitted, the backend uses the current month/year. Teacher results are restricted to the teacher's assigned groups.
 
 ## 11.4 Income report
 
@@ -1211,6 +1217,8 @@ Response:
 }
 ```
 
+`year` defaults to the current year. When `month` is omitted, the report covers the whole year; when supplied, it covers that month. `monthlyBreakdown` contains only months that have payments. Income is grouped by `paymentDate`, not by the covered period.
+
 ## 11.5 Export reports
 
 Report exports can be exposed through:
@@ -1221,9 +1229,19 @@ GET /reports/attendance/export?format=csv
 GET /reports/income/export?format=pdf
 ```
 
+All three report exports accept `format=pdf` or `format=csv`; `format` defaults to `pdf`. The export query parameters match the corresponding report endpoint.
+
 **Permission:** Same as the corresponding report.
 
 These endpoints return files rather than JSON. The backend must set the correct `Content-Type` and `Content-Disposition` headers.
+
+Each export starts with the report totals and filter information, followed by tables:
+
+- Memorization: per-student totals and a session-detail table.
+- Attendance: per-student attendance totals and rates.
+- Income: monthly breakdown and per-student payment totals.
+
+The same filters and teacher scoping rules apply to exports as to the corresponding JSON report, so exported totals always match the report response.
 
 ---
 
