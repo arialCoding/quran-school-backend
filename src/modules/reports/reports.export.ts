@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import PDFDocument from "pdfkit";
 import { countVerses } from "../../shared/quran";
 import type {
@@ -10,6 +12,7 @@ export type ExportFormat = "pdf" | "csv";
 
 export interface ReportFile {
   filename: string;
+  fallbackFilename: string;
   contentType: string;
   body: Buffer | string;
 }
@@ -34,6 +37,25 @@ const formatRate = (value: number) => `${value}%`;
 const formatEvaluation = (value: number | null) =>
   value === null ? "-" : String(value);
 
+function pdfText(text: string): string {
+  return text.replace(/[\p{Script=Arabic}\p{M}]+(?:\s+[\p{Script=Arabic}\p{M}]+)*/gu, (phrase) =>
+    phrase.split(/\s+/u).reverse().join(" "),
+  );
+}
+
+function fontPath(filename: string): string {
+  const candidates = [
+    path.resolve(__dirname, "../../../assets/fonts", filename),
+    path.resolve(__dirname, "../../../../assets/fonts", filename),
+  ];
+  const resolved = candidates.find(existsSync);
+  if (!resolved) throw new Error(`Arabic report font not found: ${filename}`);
+  return resolved;
+}
+
+const regularFont = fontPath("DejaVuSans.ttf");
+const boldFont = fontPath("DejaVuSans-Bold.ttf");
+
 function csvEscape(value: string | number | null): string {
   const text = value === null ? "" : String(value);
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -41,11 +63,12 @@ function csvEscape(value: string | number | null): string {
 
 function csvFile(
   filename: string,
+  fallbackFilename: string,
   summary: SummaryItem[],
   sections: TableSection[],
 ): ReportFile {
   const lines: Array<Array<string | number | null>> = [
-    ["Metric", "Value"],
+    ["البيان", "القيمة"],
     ...summary.map((item) => [item.label, item.value]),
   ];
 
@@ -59,8 +82,9 @@ function csvFile(
   const content = lines.map((row) => row.map(csvEscape).join(",")).join("\r\n");
   return {
     filename,
+    fallbackFilename,
     contentType: "text/csv; charset=utf-8",
-    body: `${content}\r\n`,
+    body: `\uFEFF${content}\r\n`,
   };
 }
 
@@ -70,12 +94,11 @@ function drawTable(doc: PDFKit.PDFDocument, section: TableSection): void {
   const contentWidth =
     doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const widths = weights.map((weight) => (weight / totalWeight) * contentWidth);
-  const startX = doc.page.margins.left;
   const bottom = doc.page.height - doc.page.margins.bottom;
 
   const drawRow = (cells: Array<string | number | null>, header: boolean): void => {
-    const texts = cells.map((cell) => (cell === null ? "" : String(cell)));
-    doc.font(header ? "Helvetica-Bold" : "Helvetica").fontSize(8);
+    const texts = cells.map((cell) => pdfText(cell === null ? "" : String(cell)));
+    doc.font(header ? boldFont : regularFont).fontSize(8);
 
     const heights = texts.map((text, index) =>
       doc.heightOfString(text, {
@@ -90,10 +113,11 @@ function drawTable(doc: PDFKit.PDFDocument, section: TableSection): void {
     }
 
     const y = doc.y;
-    let x = startX;
+    let x = doc.page.width - doc.page.margins.right;
 
     texts.forEach((text, index) => {
       const width = widths[index] ?? 0;
+      x -= width;
       doc
         .rect(x, y, width, rowHeight)
         .lineWidth(0.5)
@@ -101,15 +125,21 @@ function drawTable(doc: PDFKit.PDFDocument, section: TableSection): void {
         .stroke();
       doc
         .fillColor("#000000")
-        .text(text, x + 3, y + 3, { width: Math.max(width - 6, 10) });
-      x += width;
+        .text(text, x + 3, y + 3, {
+          width: Math.max(width - 6, 10),
+          align: "right",
+        });
     });
 
     doc.y = y + rowHeight;
   };
 
   doc.x = doc.page.margins.left;
-  doc.font("Helvetica-Bold").fontSize(11).fillColor("#000000").text(section.title);
+  doc
+    .font(boldFont)
+    .fontSize(11)
+    .fillColor("#000000")
+    .text(pdfText(section.title), { align: "right" });
   doc.moveDown(0.3);
 
   drawRow(section.headers, true);
@@ -120,6 +150,7 @@ function drawTable(doc: PDFKit.PDFDocument, section: TableSection): void {
 
 function pdfFile(
   filename: string,
+  fallbackFilename: string,
   title: string,
   summary: SummaryItem[],
   sections: TableSection[],
@@ -132,18 +163,33 @@ function pdfFile(
     doc.on("end", () =>
       resolve({
         filename,
+        fallbackFilename,
         contentType: "application/pdf",
         body: Buffer.concat(chunks),
       }),
     );
     doc.on("error", reject);
 
-    doc.font("Helvetica-Bold").fontSize(18).text(title);
+    doc.font(boldFont).fontSize(18).text(pdfText(title), { align: "right" });
     doc.moveDown(0.5);
-    doc.font("Helvetica").fontSize(10);
+    doc.font(regularFont).fontSize(10);
 
+    const contentWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+    const valueWidth = contentWidth * 0.4;
+    const labelWidth = contentWidth - valueWidth;
+    const valueX = doc.page.margins.left;
+    const labelX = valueX + valueWidth;
     for (const item of summary) {
-      doc.text(`${item.label}: ${item.value === null ? "-" : item.value}`);
+      const value = item.value === null ? "-" : String(item.value);
+      const y = doc.y;
+      const label = pdfText(item.label);
+      const rowHeight = Math.max(
+        doc.heightOfString(label, { width: labelWidth }),
+        doc.heightOfString(value, { width: valueWidth }),
+      );
+      doc.text(label, labelX, y, { width: labelWidth, align: "right" });
+      doc.text(value, valueX, y, { width: valueWidth, align: "right" });
+      doc.y = y + rowHeight;
     }
 
     doc.moveDown();
@@ -156,14 +202,15 @@ function pdfFile(
 
 function buildFile(
   filename: string,
+  fallbackFilename: string,
   title: string,
   summary: SummaryItem[],
   sections: TableSection[],
   format: ExportFormat,
 ): Promise<ReportFile> | ReportFile {
   return format === "csv"
-    ? csvFile(filename, summary, sections)
-    : pdfFile(filename, title, summary, sections);
+    ? csvFile(filename, fallbackFilename, summary, sections)
+    : pdfFile(filename, fallbackFilename, title, summary, sections);
 }
 
 export function buildMemorizationExport(
@@ -172,28 +219,28 @@ export function buildMemorizationExport(
 ): Promise<ReportFile> | ReportFile {
   const label = periodLabel(data.period);
   const summary: SummaryItem[] = [
-    { label: "Period", value: label },
+    { label: "الفترة", value: label },
     {
-      label: "Group filter",
+      label: "المجموعة",
       value:
         data.groupName ??
-        (data.groupId !== undefined ? `#${data.groupId}` : "All groups"),
+        (data.groupId !== undefined ? `#${data.groupId}` : "جميع المجموعات"),
     },
     {
-      label: "Student filter",
+      label: "الطالب",
       value:
         data.studentName ??
-        (data.studentId !== undefined ? `#${data.studentId}` : "All students"),
+        (data.studentId !== undefined ? `#${data.studentId}` : "جميع الطلاب"),
     },
-    { label: "Total students", value: data.summary.totalStudents },
-    { label: "New sessions", value: data.summary.totalNewSessions },
-    { label: "Revision sessions", value: data.summary.totalRevisionSessions },
+    { label: "عدد الطلاب", value: data.summary.totalStudents },
+    { label: "جلسات الحفظ الجديد", value: data.summary.totalNewSessions },
+    { label: "جلسات المراجعة", value: data.summary.totalRevisionSessions },
     {
-      label: "Total sessions",
+      label: "إجمالي الجلسات",
       value: data.summary.totalNewSessions + data.summary.totalRevisionSessions,
     },
-    { label: "Total recorded verses", value: data.summary.totalRecordedVerses },
-    { label: "Average evaluation", value: formatEvaluation(data.summary.averageEvaluation) },
+    { label: "إجمالي الآيات المسجلة", value: data.summary.totalRecordedVerses },
+    { label: "متوسط التقييم", value: formatEvaluation(data.summary.averageEvaluation) },
   ];
 
   const studentRows = data.students.map((student) => [
@@ -210,7 +257,7 @@ export function buildMemorizationExport(
     record.sessionDate,
     `${record.firstName} ${record.lastName}`,
     record.groupName,
-    record.type,
+    record.type === "NEW" ? "جديد" : "مراجعة",
     `${record.startSurahNumber}:${record.startVerse}-${record.endSurahNumber}:${record.endVerse}`,
     countVerses(
       record.startSurahNumber,
@@ -222,34 +269,35 @@ export function buildMemorizationExport(
   ]);
 
   return buildFile(
+    `تقرير-الحفظ-${label}.${format}`,
     `memorization-report-${label}.${format}`,
-    "Memorization Report",
+    "تقرير الحفظ والمراجعة",
     summary,
     [
       {
-        title: "Per-student summary",
+        title: "ملخص حسب الطالب",
         headers: [
-          "Student",
-          "Group",
-          "New",
-          "Revision",
-          "Total",
-          "Verses",
-          "Avg evaluation",
+          "الطالب",
+          "المجموعة",
+          "حفظ جديد",
+          "مراجعة",
+          "الإجمالي",
+          "الآيات",
+          "متوسط التقييم",
         ],
         rows: studentRows,
         weights: [2.4, 1.8, 0.8, 0.9, 0.8, 0.8, 1.1],
       },
       {
-        title: "Session details",
+        title: "تفاصيل الجلسات",
         headers: [
-          "Date",
-          "Student",
-          "Group",
-          "Type",
-          "Surah range",
-          "Verses",
-          "Evaluation",
+          "التاريخ",
+          "الطالب",
+          "المجموعة",
+          "النوع",
+          "نطاق السور",
+          "الآيات",
+          "التقييم",
         ],
         rows: recordRows,
         weights: [1.2, 2.2, 1.6, 0.9, 1.5, 0.7, 0.9],
@@ -265,27 +313,27 @@ export function buildAttendanceExport(
 ): Promise<ReportFile> | ReportFile {
   const label = periodLabel(data.period);
   const summary: SummaryItem[] = [
-    { label: "Period", value: label },
+    { label: "الفترة", value: label },
     {
-      label: "Group filter",
+      label: "المجموعة",
       value:
         data.groupName ??
-        (data.groupId !== undefined ? `#${data.groupId}` : "All groups"),
+        (data.groupId !== undefined ? `#${data.groupId}` : "جميع المجموعات"),
     },
     {
-      label: "Student filter",
+      label: "الطالب",
       value:
         data.studentName ??
-        (data.studentId !== undefined ? `#${data.studentId}` : "All students"),
+        (data.studentId !== undefined ? `#${data.studentId}` : "جميع الطلاب"),
     },
-    { label: "Total students", value: data.summary.totalStudents },
-    { label: "Total sessions", value: data.summary.totalSessions },
-    { label: "Present", value: data.summary.present },
-    { label: "Absent", value: data.summary.absent },
-    { label: "Late", value: data.summary.late },
-    { label: "Excused", value: data.summary.excused },
-    { label: "Attended", value: data.summary.present + data.summary.late },
-    { label: "Attendance rate", value: formatRate(data.summary.attendanceRate) },
+    { label: "عدد الطلاب", value: data.summary.totalStudents },
+    { label: "إجمالي الجلسات", value: data.summary.totalSessions },
+    { label: "حاضر", value: data.summary.present },
+    { label: "غائب", value: data.summary.absent },
+    { label: "متأخر", value: data.summary.late },
+    { label: "بعذر", value: data.summary.excused },
+    { label: "إجمالي الحضور", value: data.summary.present + data.summary.late },
+    { label: "نسبة الحضور", value: formatRate(data.summary.attendanceRate) },
   ];
 
   const rows = data.students.map((student) => [
@@ -301,22 +349,23 @@ export function buildAttendanceExport(
   ]);
 
   return buildFile(
+    `تقرير-الحضور-${label}.${format}`,
     `attendance-report-${label}.${format}`,
-    "Attendance Report",
+    "تقرير الحضور",
     summary,
     [
       {
-        title: "Per-student summary",
+        title: "ملخص حسب الطالب",
         headers: [
-          "Student",
-          "Group",
-          "Sessions",
-          "Present",
-          "Absent",
-          "Late",
-          "Excused",
-          "Attended",
-          "Rate",
+          "الطالب",
+          "المجموعة",
+          "الجلسات",
+          "حاضر",
+          "غائب",
+          "متأخر",
+          "بعذر",
+          "إجمالي الحضور",
+          "النسبة",
         ],
         rows,
         weights: [2.4, 1.7, 0.9, 0.9, 0.9, 0.8, 0.9, 0.9, 0.8],
@@ -335,11 +384,11 @@ export function buildIncomeExport(
       ? `${data.summary.year}-${pad(data.summary.month)}`
       : String(data.summary.year);
   const summary: SummaryItem[] = [
-    { label: "Period", value: label },
-    { label: "Currency", value: data.summary.currency },
-    { label: "Total income (minor units)", value: data.summary.totalIncomeMinor },
-    { label: "Total payments", value: data.summary.totalPayments },
-    { label: "Students who paid", value: data.summary.totalStudents },
+    { label: "الفترة", value: label },
+    { label: "العملة", value: data.summary.currency },
+    { label: "إجمالي الإيرادات (بالوحدات الصغرى)", value: data.summary.totalIncomeMinor },
+    { label: "عدد الدفعات", value: data.summary.totalPayments },
+    { label: "عدد الطلاب الذين سددوا", value: data.summary.totalStudents },
   ];
 
   const total = data.summary.totalIncomeMinor;
@@ -359,19 +408,20 @@ export function buildIncomeExport(
   ]);
 
   return buildFile(
+    `تقرير-الإيرادات-${label}.${format}`,
     `income-report-${label}.${format}`,
-    "Income Report",
+    "تقرير الإيرادات",
     summary,
     [
       {
-        title: "Monthly breakdown",
-        headers: ["Month", "Payments", "Amount (minor units)", "Share"],
+        title: "التفصيل الشهري",
+        headers: ["الشهر", "عدد الدفعات", "المبلغ (بالوحدات الصغرى)", "النسبة"],
         rows: monthlyRows,
         weights: [1.2, 1, 1.4, 0.8],
       },
       {
-        title: "Per-student breakdown",
-        headers: ["Student", "Group", "Payments", "Total (minor units)", "Last payment"],
+        title: "التفصيل حسب الطالب",
+        headers: ["الطالب", "المجموعة", "عدد الدفعات", "الإجمالي (بالوحدات الصغرى)", "آخر دفعة"],
         rows: studentRows,
         weights: [2.4, 1.8, 0.9, 1.3, 1.1],
       },

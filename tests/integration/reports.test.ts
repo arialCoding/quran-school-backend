@@ -574,22 +574,28 @@ describe("reports", () => {
     expect(memoCsv.headers["content-disposition"]).toContain(
       "memorization-report-2020-11.csv",
     );
-    expect(memoCsv.text).toContain("Metric,Value");
-    expect(memoCsv.text).toContain("Total students,2");
-    expect(memoCsv.text).toContain("New sessions,1");
-    expect(memoCsv.text).toContain("Revision sessions,1");
-    expect(memoCsv.text).toContain("Total recorded verses,17");
-    expect(memoCsv.text).toContain("Average evaluation,4.5");
-    expect(memoCsv.text).toContain("Per-student summary");
+    expect(memoCsv.headers["content-disposition"]).toContain("filename*=UTF-8''");
+    const encodedFilename = memoCsv.headers["content-disposition"].match(
+      /filename\*=UTF-8''([^;]+)/,
+    )?.[1];
+    expect(decodeURIComponent(encodedFilename ?? "")).toBe("تقرير-الحفظ-2020-11.csv");
+    expect(memoCsv.text.startsWith("\uFEFF")).toBe(true);
+    expect(memoCsv.text).toContain("البيان,القيمة");
+    expect(memoCsv.text).toContain("عدد الطلاب,2");
+    expect(memoCsv.text).toContain("جلسات الحفظ الجديد,1");
+    expect(memoCsv.text).toContain("جلسات المراجعة,1");
+    expect(memoCsv.text).toContain("إجمالي الآيات المسجلة,17");
+    expect(memoCsv.text).toContain("متوسط التقييم,4.5");
+    expect(memoCsv.text).toContain("ملخص حسب الطالب");
     expect(memoCsv.text).toContain(
-      "Student,Group,New,Revision,Total,Verses,Avg evaluation",
+      "الطالب,المجموعة,حفظ جديد,مراجعة,الإجمالي,الآيات,متوسط التقييم",
     );
-    expect(memoCsv.text).toContain("Session details");
+    expect(memoCsv.text).toContain("تفاصيل الجلسات");
     expect(memoCsv.text).toContain(
-      "Date,Student,Group,Type,Surah range,Verses,Evaluation",
+      "التاريخ,الطالب,المجموعة,النوع,نطاق السور,الآيات,التقييم",
     );
     expect(memoCsv.text).toContain(
-      `2020-11-02,${String(s1.firstName)} ${String(s1.lastName)},${String(g1.name)},NEW,1:1-1:7,7,4`,
+      `2020-11-02,${String(s1.firstName)} ${String(s1.lastName)},${String(g1.name)},جديد,1:1-1:7,7,4`,
     );
 
     const memoPdf = await h.api(
@@ -605,6 +611,8 @@ describe("reports", () => {
     );
     expect(Buffer.isBuffer(memoPdf.body)).toBe(true);
     expect((memoPdf.body as Buffer).subarray(0, 4).toString()).toBe("%PDF");
+    const pdfFontNames = (memoPdf.body as Buffer).toString("latin1");
+    expect(pdfFontNames).toContain("DejaVuSans");
 
     const attendanceCsv = await h.api(
       "get",
@@ -616,11 +624,11 @@ describe("reports", () => {
     expect(attendanceCsv.headers["content-disposition"]).toContain(
       "attendance-report-2020-11.csv",
     );
-    expect(attendanceCsv.text).toContain("Total sessions,1");
-    expect(attendanceCsv.text).toContain("Attendance rate,50%");
-    expect(attendanceCsv.text).toContain("Per-student summary");
+    expect(attendanceCsv.text).toContain("إجمالي الجلسات,1");
+    expect(attendanceCsv.text).toContain("نسبة الحضور,50%");
+    expect(attendanceCsv.text).toContain("ملخص حسب الطالب");
     expect(attendanceCsv.text).toContain(
-      "Student,Group,Sessions,Present,Absent,Late,Excused,Attended,Rate",
+      "الطالب,المجموعة,الجلسات,حاضر,غائب,متأخر,بعذر,إجمالي الحضور,النسبة",
     );
     expect(attendanceCsv.text).toContain(
       `${String(s1.firstName)} ${String(s1.lastName)},${String(g1.name)},1,1,0,0,0,1,100%`,
@@ -637,14 +645,14 @@ describe("reports", () => {
     expect(incomeCsv.headers["content-disposition"]).toContain(
       "income-report-2020-11.csv",
     );
-    expect(incomeCsv.text).toContain("Total income (minor units),200000");
-    expect(incomeCsv.text).toContain("Total payments,2");
-    expect(incomeCsv.text).toContain("Students who paid,2");
-    expect(incomeCsv.text).toContain("Monthly breakdown");
+    expect(incomeCsv.text).toContain("إجمالي الإيرادات (بالوحدات الصغرى),200000");
+    expect(incomeCsv.text).toContain("عدد الدفعات,2");
+    expect(incomeCsv.text).toContain("عدد الطلاب الذين سددوا,2");
+    expect(incomeCsv.text).toContain("التفصيل الشهري");
     expect(incomeCsv.text).toContain("2020-11,2,200000,100%");
-    expect(incomeCsv.text).toContain("Per-student breakdown");
+    expect(incomeCsv.text).toContain("التفصيل حسب الطالب");
     expect(incomeCsv.text).toContain(
-      "Student,Group,Payments,Total (minor units),Last payment",
+      "الطالب,المجموعة,عدد الدفعات,الإجمالي (بالوحدات الصغرى),آخر دفعة",
     );
     expect(incomeCsv.text).toContain(
       `${String(s1.firstName)} ${String(s1.lastName)},${String(g1.name)},1,150000,2020-11-01`,

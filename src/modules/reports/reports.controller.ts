@@ -22,7 +22,7 @@ function sendFile(res: Response, file: ReportFile): void {
   res.setHeader("Content-Type", file.contentType);
   res.setHeader(
     "Content-Disposition",
-    `attachment; filename="${file.filename}"`,
+    `attachment; filename="${file.fallbackFilename}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
   );
   res.send(file.body);
 }

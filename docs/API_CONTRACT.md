@@ -1235,6 +1235,8 @@ All three report exports accept `format=pdf` or `format=csv`; `format` defaults 
 
 These endpoints return files rather than JSON. The backend must set the correct `Content-Type` and `Content-Disposition` headers.
 
+Export titles, labels, table headings, and download filenames are Arabic. PDF files embed an Arabic- and Latin-capable font, preserve right-to-left Arabic reading order, and support mixed Arabic/English text; CSV files are UTF-8 encoded with a byte-order mark for spreadsheet compatibility.
+
 Each export starts with the report totals and filter information, followed by tables:
 
 - Memorization: per-student totals and a session-detail table.
