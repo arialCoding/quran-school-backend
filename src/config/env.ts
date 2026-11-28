@@ -22,6 +22,11 @@ const envSchema = z.object({
     .refine((origins) => !origins.includes("*"), {
       message: "Wildcard CORS origin is not allowed",
     }),
+  PAYMENT_CURRENCY: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{3}$/, "PAYMENT_CURRENCY must be a 3-letter ISO 4217 code")
+    .default("DZD"),
 });
 
 export type Env = z.infer<typeof envSchema>;
