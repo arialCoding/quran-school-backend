@@ -439,6 +439,7 @@ Response: 201 with the teacher object. Never return the password or password has
 **Permission:** ADMIN
 
 Supports pagination and search.
+Each teacher in the paginated response includes a `groups` array with the groups currently assigned to them.
 
 ## 5.4 Get teacher
 
@@ -523,6 +524,7 @@ Request:
 **Permission:** ADMIN / TEACHER
 
 Teachers only receive their assigned groups.
+Each group in the paginated response includes a `teachers` array with the teachers currently assigned to it.
 
 ## 6.4 Get group
 

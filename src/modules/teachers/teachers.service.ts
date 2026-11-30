@@ -51,7 +51,14 @@ export function createTeacherService(db: AppDatabase) {
         limit,
         offset: (page - 1) * limit,
       });
-      return paginate(items, total, page, limit);
+      const groupsByTeacher = createTeacherGroupRepository(db).listGroupsOfTeachers(
+        items.map(({ id }) => id),
+      );
+      const itemsWithGroups = items.map((teacher) => ({
+        ...teacher,
+        groups: groupsByTeacher.get(teacher.id) ?? [],
+      }));
+      return paginate(itemsWithGroups, total, page, limit);
     },
 
     get(id: number) {

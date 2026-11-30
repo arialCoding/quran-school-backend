@@ -111,6 +111,35 @@ describe("access control", () => {
 });
 
 describe("teacher assignment", () => {
+  it("updates group and teacher list relationships and their ETags", async () => {
+    const teacher = await makeTeacher("assigned");
+    const group = await makeGroup();
+
+    const groupsBefore = await api("get", "/api/v1/groups");
+    const teachersBefore = await api("get", "/api/v1/teachers");
+    expect(groupsBefore.body.data.items[0].teachers).toEqual([]);
+    expect(teachersBefore.body.data.items[0].groups).toEqual([]);
+
+    await assign(group.id, teacher.id);
+
+    const groupsAfter = await api("get", "/api/v1/groups").set(
+      "If-None-Match",
+      groupsBefore.headers.etag,
+    );
+    const teachersAfter = await api("get", "/api/v1/teachers").set(
+      "If-None-Match",
+      teachersBefore.headers.etag,
+    );
+    expect(groupsAfter.status).toBe(200);
+    expect(groupsAfter.headers.etag).not.toBe(groupsBefore.headers.etag);
+    expect(groupsAfter.body.data.items[0].teachers).toMatchObject([
+      { id: teacher.id, firstName: "assigned" },
+    ]);
+    expect(teachersAfter.status).toBe(200);
+    expect(teachersAfter.headers.etag).not.toBe(teachersBefore.headers.etag);
+    expect(teachersAfter.body.data.items[0].groups).toMatchObject([{ id: group.id, name: "Group A" }]);
+  });
+
   it("assigns, rejects duplicates and unknown ids, and removes", async () => {
     const teacher = await makeTeacher("ahmed");
     const group = await makeGroup();

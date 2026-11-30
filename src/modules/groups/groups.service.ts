@@ -60,7 +60,12 @@ export function createGroupService(db: AppDatabase) {
         limit,
         offset: (page - 1) * limit,
       });
-      return paginate(items, total, page, limit);
+      const teachersByGroup = r.links.listTeachersOfGroups(items.map(({ id }) => id));
+      const itemsWithTeachers = items.map((group) => ({
+        ...group,
+        teachers: teachersByGroup.get(group.id) ?? [],
+      }));
+      return paginate(itemsWithTeachers, total, page, limit);
     },
 
     get(auth: AuthContext, id: number) {
