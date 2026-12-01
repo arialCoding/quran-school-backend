@@ -268,6 +268,81 @@ Request:
 
 Response: 200.
 
+## 3.5 First-run setup status
+
+`GET /setup/status`
+
+**Permission:** Public
+
+Tells the client whether the application still needs its first-run setup (no administrator exists yet).
+
+Response — 200:
+
+```json
+{
+  "success": true,
+  "data": { "needsSetup": true }
+}
+```
+
+## 3.6 First-run setup
+
+`POST /setup`
+
+**Permission:** Public — **only while no administrator exists**. Once setup succeeds (or an admin is created with `npm run admin:create`) this endpoint permanently returns `409 SETUP_ALREADY_COMPLETED`.
+
+Creates the supervisor (ADMIN) account and the school profile in a single transaction. The client then logs in with `POST /auth/login`.
+
+Request:
+
+```json
+{
+  "admin": {
+    "username": "supervisor",
+    "password": "Super1234"
+  },
+  "school": {
+    "name": "مدرسة النور لتحفيظ القرآن",
+    "directorName": "أحمد بن علي",
+    "phone": "+213 555 12 34 56",
+    "address": "الجزائر العاصمة"
+  }
+}
+```
+
+- `admin.username`: 3–32 characters, letters, digits, `.`, `_`, `-`.
+- `admin.password`: at least 8 characters, with at least one letter and one digit.
+- `school.name` is required; `directorName`, `phone`, `address` are optional (empty → `null`).
+
+Response — 201:
+
+```json
+{
+  "success": true,
+  "data": {
+    "user": { "id": 1, "username": "supervisor", "role": "ADMIN" },
+    "school": {
+      "name": "مدرسة النور لتحفيظ القرآن",
+      "directorName": "أحمد بن علي",
+      "phone": "+213 555 12 34 56",
+      "address": "الجزائر العاصمة",
+      "updatedAt": "2026-12-01T20:00:00.000Z"
+    }
+  },
+  "message": "Setup completed successfully"
+}
+```
+
+Errors: `400 VALIDATION_ERROR`, `409 SETUP_ALREADY_COMPLETED`.
+
+## 3.7 School information
+
+`GET /school`
+
+**Permission:** Authenticated
+
+Returns the school profile entered during first-run setup (same `school` object as above). `404 SCHOOL_NOT_FOUND` if the installation was initialized without setup (CLI admin script).
+
 ---
 
 # 4. Students
