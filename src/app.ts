@@ -19,6 +19,7 @@ import { createMemorizationRouter } from "./modules/memorization/memorization.ro
 import { createAttendanceRouter } from "./modules/attendance/attendance.routes";
 import { createPaymentRouter } from "./modules/payments/payments.routes";
 import { createReportsRouter } from "./modules/reports/reports.routes";
+import { createSchoolRouter, createSetupRouter } from "./modules/setup/setup.routes";
 
 export function createApp(db: AppDatabase): Express {
   const app = express();
@@ -46,6 +47,8 @@ export function createApp(db: AppDatabase): Express {
     sendSuccess(res, { status: "ok" });
   });
   api.use("/auth", createAuthRouter({ repo: authRepository, authenticate }));
+  api.use("/setup", createSetupRouter({ db, authenticate }));
+  api.use("/school", createSchoolRouter({ db, authenticate }));
   api.use("/teachers", createTeacherRouter({ db, authenticate }));
   api.use("/groups", createGroupRouter({ db, authenticate }));
   api.use("/students", createStudentRouter({ db, authenticate }));

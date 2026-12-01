@@ -10,3 +10,4 @@ export * from "./memorization";
 export * from "./sessions";
 export * from "./attendance";
 export * from "./payments";
+export * from "./schoolSettings";
