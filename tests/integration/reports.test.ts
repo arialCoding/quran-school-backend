@@ -1,6 +1,7 @@
 import request from "supertest";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { env } from "../../src/config/env";
+import { closePdfBrowser } from "../../src/modules/reports/reports.pdf";
 import { todayDate } from "../../src/shared/utils/date";
 import { createHarness, type Harness } from "../helpers/harness";
 
@@ -8,6 +9,10 @@ let h: Harness;
 
 beforeEach(async () => {
   h = await createHarness();
+});
+
+afterAll(async () => {
+  await closePdfBrowser();
 });
 
 const memorization = (
@@ -612,7 +617,7 @@ describe("reports", () => {
     expect(Buffer.isBuffer(memoPdf.body)).toBe(true);
     expect((memoPdf.body as Buffer).subarray(0, 4).toString()).toBe("%PDF");
     const pdfFontNames = (memoPdf.body as Buffer).toString("latin1");
-    expect(pdfFontNames).toContain("DejaVuSans");
+    expect(pdfFontNames).toContain("Amiri");
 
     const attendanceCsv = await h.api(
       "get",

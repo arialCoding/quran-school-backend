@@ -115,7 +115,7 @@ Other computers running the desktop application connect to the host through the 
 |Testing|Vitest|Unit and integration tests|
 |HTTP testing|Supertest|API endpoint tests|
 |Migrations|Drizzle Kit|Database schema migrations|
-|Export|PDFKit / CSV utilities|Report exports|
+|Export|Headless Chromium (HTML→PDF) / CSV utilities|Report exports|
 
 ## 2.1 Recommended dependencies
 

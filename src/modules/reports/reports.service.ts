@@ -9,6 +9,7 @@ import { createGroupRepository } from "../groups/groups.repository";
 import { createGroupAccess } from "../groups/groupAccess";
 import { createStudentAccess } from "../students/studentAccess";
 import { createTeacherRepository } from "../teachers/teachers.repository";
+import { createSetupRepository } from "../setup/setup.repository";
 import {
   createReportsRepository,
   type AttendanceDetailRecord,
@@ -249,6 +250,7 @@ export function createReportsService(db: AppDatabase) {
     teachers: createTeacherRepository(tx),
     groupAccess: createGroupAccess(tx),
     studentAccess: createStudentAccess(tx),
+    setup: createSetupRepository(tx),
   });
   type Repos = ReturnType<typeof repos>;
 
@@ -321,6 +323,7 @@ export function createReportsService(db: AppDatabase) {
 
     return {
       period: { month: period.month, year: period.year },
+      school: r.setup.findSchool() ?? undefined,
       groupId: query.groupId,
       studentId: query.studentId,
       ...scopeLabels(r, query),
@@ -350,6 +353,7 @@ export function createReportsService(db: AppDatabase) {
 
     return {
       period: { month: period.month, year: period.year },
+      school: r.setup.findSchool() ?? undefined,
       groupId: query.groupId,
       studentId: query.studentId,
       ...scopeLabels(r, query),
@@ -371,6 +375,7 @@ export function createReportsService(db: AppDatabase) {
     const students = r.reports.incomeByStudent(period);
 
     return {
+      school: r.setup.findSchool() ?? undefined,
       summary: {
         year,
         month: query.month,

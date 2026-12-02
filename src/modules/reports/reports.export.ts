@@ -1,7 +1,12 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
-import PDFDocument from "pdfkit";
 import { countVerses } from "../../shared/quran";
+import type {
+  ReportDocument,
+  ReportMetaItem,
+  SummaryItem,
+  TableSection,
+} from "./reports.document";
+import { renderReportFooterTemplate, renderReportHtml } from "./reports.html";
+import { renderHtmlToPdf } from "./reports.pdf";
 import type {
   AttendanceExportData,
   IncomeExportData,
@@ -17,18 +22,6 @@ export interface ReportFile {
   body: Buffer | string;
 }
 
-interface SummaryItem {
-  label: string;
-  value: string | number | null;
-}
-
-interface TableSection {
-  title: string;
-  headers: string[];
-  rows: Array<Array<string | number | null>>;
-  weights?: number[];
-}
-
 const pad = (value: number) => String(value).padStart(2, "0");
 const periodLabel = (period: { year: number; month: number }) =>
   `${period.year}-${pad(period.month)}`;
@@ -37,24 +30,18 @@ const formatRate = (value: number) => `${value}%`;
 const formatEvaluation = (value: number | null) =>
   value === null ? "-" : String(value);
 
-function pdfText(text: string): string {
-  return text.replace(/[\p{Script=Arabic}\p{M}]+(?:\s+[\p{Script=Arabic}\p{M}]+)*/gu, (phrase) =>
-    phrase.split(/\s+/u).reverse().join(" "),
-  );
+function generatedAt(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
-function fontPath(filename: string): string {
-  const candidates = [
-    path.resolve(__dirname, "../../../assets/fonts", filename),
-    path.resolve(__dirname, "../../../../assets/fonts", filename),
-  ];
-  const resolved = candidates.find(existsSync);
-  if (!resolved) throw new Error(`Arabic report font not found: ${filename}`);
-  return resolved;
+function groupLabel(data: { groupName?: string; groupId?: number }): string {
+  return data.groupName ?? (data.groupId !== undefined ? `#${data.groupId}` : "جميع المجموعات");
 }
 
-const regularFont = fontPath("DejaVuSans.ttf");
-const boldFont = fontPath("DejaVuSans-Bold.ttf");
+function studentLabel(data: { studentName?: string; studentId?: number }): string {
+  return data.studentName ?? (data.studentId !== undefined ? `#${data.studentId}` : "جميع الطلاب");
+}
 
 function csvEscape(value: string | number | null): string {
   const text = value === null ? "" : String(value);
@@ -75,7 +62,7 @@ function csvFile(
   for (const section of sections) {
     lines.push([]);
     lines.push([section.title]);
-    lines.push(section.headers);
+    lines.push(section.columns.map((column) => column.header));
     lines.push(...section.rows);
   }
 
@@ -88,129 +75,43 @@ function csvFile(
   };
 }
 
-function drawTable(doc: PDFKit.PDFDocument, section: TableSection): void {
-  const weights = section.weights ?? section.headers.map(() => 1);
-  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
-  const contentWidth =
-    doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const widths = weights.map((weight) => (weight / totalWeight) * contentWidth);
-  const bottom = doc.page.height - doc.page.margins.bottom;
-
-  const drawRow = (cells: Array<string | number | null>, header: boolean): void => {
-    const texts = cells.map((cell) => pdfText(cell === null ? "" : String(cell)));
-    doc.font(header ? boldFont : regularFont).fontSize(8);
-
-    const heights = texts.map((text, index) =>
-      doc.heightOfString(text, {
-        width: Math.max((widths[index] ?? 0) - 6, 10),
-      }),
-    );
-    const rowHeight = Math.max(...heights, 8) + 6;
-
-    if (doc.y + rowHeight > bottom) {
-      doc.addPage();
-      if (!header) drawRow(section.headers, true);
-    }
-
-    const y = doc.y;
-    let x = doc.page.width - doc.page.margins.right;
-
-    texts.forEach((text, index) => {
-      const width = widths[index] ?? 0;
-      x -= width;
-      doc
-        .rect(x, y, width, rowHeight)
-        .lineWidth(0.5)
-        .strokeColor("#b0b0b0")
-        .stroke();
-      doc
-        .fillColor("#000000")
-        .text(text, x + 3, y + 3, {
-          width: Math.max(width - 6, 10),
-          align: "right",
-        });
-    });
-
-    doc.y = y + rowHeight;
-  };
-
-  doc.x = doc.page.margins.left;
-  doc
-    .font(boldFont)
-    .fontSize(11)
-    .fillColor("#000000")
-    .text(pdfText(section.title), { align: "right" });
-  doc.moveDown(0.3);
-
-  drawRow(section.headers, true);
-  for (const row of section.rows) drawRow(row, false);
-
-  doc.moveDown(0.7);
-}
-
-function pdfFile(
+async function pdfFile(
   filename: string,
   fallbackFilename: string,
-  title: string,
-  summary: SummaryItem[],
-  sections: TableSection[],
+  document: ReportDocument,
 ): Promise<ReportFile> {
-  return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ margin: 40, size: "A4" });
-    const chunks: Buffer[] = [];
-
-    doc.on("data", (chunk: Buffer) => chunks.push(chunk));
-    doc.on("end", () =>
-      resolve({
-        filename,
-        fallbackFilename,
-        contentType: "application/pdf",
-        body: Buffer.concat(chunks),
-      }),
-    );
-    doc.on("error", reject);
-
-    doc.font(boldFont).fontSize(18).text(pdfText(title), { align: "right" });
-    doc.moveDown(0.5);
-    doc.font(regularFont).fontSize(10);
-
-    const contentWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-    const valueWidth = contentWidth * 0.4;
-    const labelWidth = contentWidth - valueWidth;
-    const valueX = doc.page.margins.left;
-    const labelX = valueX + valueWidth;
-    for (const item of summary) {
-      const value = item.value === null ? "-" : String(item.value);
-      const y = doc.y;
-      const label = pdfText(item.label);
-      const rowHeight = Math.max(
-        doc.heightOfString(label, { width: labelWidth }),
-        doc.heightOfString(value, { width: valueWidth }),
-      );
-      doc.text(label, labelX, y, { width: labelWidth, align: "right" });
-      doc.text(value, valueX, y, { width: valueWidth, align: "right" });
-      doc.y = y + rowHeight;
-    }
-
-    doc.moveDown();
-
-    for (const section of sections) drawTable(doc, section);
-
-    doc.end();
-  });
+  const body = await renderHtmlToPdf(
+    renderReportHtml(document),
+    renderReportFooterTemplate(document),
+  );
+  return {
+    filename,
+    fallbackFilename,
+    contentType: "application/pdf",
+    body,
+  };
 }
 
 function buildFile(
   filename: string,
   fallbackFilename: string,
-  title: string,
-  summary: SummaryItem[],
-  sections: TableSection[],
+  document: ReportDocument,
   format: ExportFormat,
 ): Promise<ReportFile> | ReportFile {
   return format === "csv"
-    ? csvFile(filename, fallbackFilename, summary, sections)
-    : pdfFile(filename, fallbackFilename, title, summary, sections);
+    ? csvFile(filename, fallbackFilename, document.summary, document.sections)
+    : pdfFile(filename, fallbackFilename, document);
+}
+
+function metaForScope(
+  period: string,
+  data: { groupId?: number; groupName?: string; studentId?: number; studentName?: string },
+): ReportMetaItem[] {
+  return [
+    { label: "الفترة", value: period },
+    { label: "المجموعة", value: groupLabel(data) },
+    { label: "الطالب", value: studentLabel(data) },
+  ];
 }
 
 export function buildMemorizationExport(
@@ -220,18 +121,8 @@ export function buildMemorizationExport(
   const label = periodLabel(data.period);
   const summary: SummaryItem[] = [
     { label: "الفترة", value: label },
-    {
-      label: "المجموعة",
-      value:
-        data.groupName ??
-        (data.groupId !== undefined ? `#${data.groupId}` : "جميع المجموعات"),
-    },
-    {
-      label: "الطالب",
-      value:
-        data.studentName ??
-        (data.studentId !== undefined ? `#${data.studentId}` : "جميع الطلاب"),
-    },
+    { label: "المجموعة", value: groupLabel(data) },
+    { label: "الطالب", value: studentLabel(data) },
     { label: "عدد الطلاب", value: data.summary.totalStudents },
     { label: "جلسات الحفظ الجديد", value: data.summary.totalNewSessions },
     { label: "جلسات المراجعة", value: data.summary.totalRevisionSessions },
@@ -268,41 +159,46 @@ export function buildMemorizationExport(
     formatEvaluation(record.evaluation),
   ]);
 
-  return buildFile(
-    `تقرير-الحفظ-${label}.${format}`,
-    `memorization-report-${label}.${format}`,
-    "تقرير الحفظ والمراجعة",
+  const document: ReportDocument = {
+    title: "تقرير الحفظ والمراجعة",
+    meta: metaForScope(label, data),
+    generatedAt: generatedAt(),
+    school: data.school,
     summary,
-    [
+    sections: [
       {
         title: "ملخص حسب الطالب",
-        headers: [
-          "الطالب",
-          "المجموعة",
-          "حفظ جديد",
-          "مراجعة",
-          "الإجمالي",
-          "الآيات",
-          "متوسط التقييم",
+        columns: [
+          { header: "الطالب", weight: 2.4 },
+          { header: "المجموعة", weight: 1.8 },
+          { header: "حفظ جديد", weight: 0.8, format: "number" },
+          { header: "مراجعة", weight: 0.9, format: "number" },
+          { header: "الإجمالي", weight: 0.8, format: "number" },
+          { header: "الآيات", weight: 0.8, format: "number" },
+          { header: "متوسط التقييم", weight: 1.1, format: "number" },
         ],
         rows: studentRows,
-        weights: [2.4, 1.8, 0.8, 0.9, 0.8, 0.8, 1.1],
       },
       {
         title: "تفاصيل الجلسات",
-        headers: [
-          "التاريخ",
-          "الطالب",
-          "المجموعة",
-          "النوع",
-          "نطاق السور",
-          "الآيات",
-          "التقييم",
+        columns: [
+          { header: "التاريخ", weight: 1.2, format: "ltr" },
+          { header: "الطالب", weight: 2.2 },
+          { header: "المجموعة", weight: 1.6 },
+          { header: "النوع", weight: 0.9 },
+          { header: "نطاق السور", weight: 1.5, format: "ltr" },
+          { header: "الآيات", weight: 0.7, format: "number" },
+          { header: "التقييم", weight: 0.9, format: "number" },
         ],
         rows: recordRows,
-        weights: [1.2, 2.2, 1.6, 0.9, 1.5, 0.7, 0.9],
       },
     ],
+  };
+
+  return buildFile(
+    `تقرير-الحفظ-${label}.${format}`,
+    `memorization-report-${label}.${format}`,
+    document,
     format,
   );
 }
@@ -314,18 +210,8 @@ export function buildAttendanceExport(
   const label = periodLabel(data.period);
   const summary: SummaryItem[] = [
     { label: "الفترة", value: label },
-    {
-      label: "المجموعة",
-      value:
-        data.groupName ??
-        (data.groupId !== undefined ? `#${data.groupId}` : "جميع المجموعات"),
-    },
-    {
-      label: "الطالب",
-      value:
-        data.studentName ??
-        (data.studentId !== undefined ? `#${data.studentId}` : "جميع الطلاب"),
-    },
+    { label: "المجموعة", value: groupLabel(data) },
+    { label: "الطالب", value: studentLabel(data) },
     { label: "عدد الطلاب", value: data.summary.totalStudents },
     { label: "إجمالي الجلسات", value: data.summary.totalSessions },
     { label: "حاضر", value: data.summary.present },
@@ -348,29 +234,35 @@ export function buildAttendanceExport(
     formatRate(student.attendanceRate),
   ]);
 
+  const document: ReportDocument = {
+    title: "تقرير الحضور",
+    meta: metaForScope(label, data),
+    generatedAt: generatedAt(),
+    school: data.school,
+    summary,
+    sections: [
+      {
+        title: "ملخص حسب الطالب",
+        columns: [
+          { header: "الطالب", weight: 2.4 },
+          { header: "المجموعة", weight: 1.7 },
+          { header: "الجلسات", weight: 0.9, format: "number" },
+          { header: "حاضر", weight: 0.9, format: "number" },
+          { header: "غائب", weight: 0.9, format: "number" },
+          { header: "متأخر", weight: 0.8, format: "number" },
+          { header: "بعذر", weight: 0.9, format: "number" },
+          { header: "إجمالي الحضور", weight: 0.9, format: "number" },
+          { header: "النسبة", weight: 0.8, format: "number" },
+        ],
+        rows,
+      },
+    ],
+  };
+
   return buildFile(
     `تقرير-الحضور-${label}.${format}`,
     `attendance-report-${label}.${format}`,
-    "تقرير الحضور",
-    summary,
-    [
-      {
-        title: "ملخص حسب الطالب",
-        headers: [
-          "الطالب",
-          "المجموعة",
-          "الجلسات",
-          "حاضر",
-          "غائب",
-          "متأخر",
-          "بعذر",
-          "إجمالي الحضور",
-          "النسبة",
-        ],
-        rows,
-        weights: [2.4, 1.7, 0.9, 0.9, 0.9, 0.8, 0.9, 0.9, 0.8],
-      },
-    ],
+    document,
     format,
   );
 }
@@ -407,25 +299,44 @@ export function buildIncomeExport(
     student.lastPaymentDate,
   ]);
 
-  return buildFile(
-    `تقرير-الإيرادات-${label}.${format}`,
-    `income-report-${label}.${format}`,
-    "تقرير الإيرادات",
+  const document: ReportDocument = {
+    title: "تقرير الإيرادات",
+    meta: [
+      { label: "الفترة", value: label },
+      { label: "العملة", value: data.summary.currency },
+    ],
+    generatedAt: generatedAt(),
+    school: data.school,
     summary,
-    [
+    sections: [
       {
         title: "التفصيل الشهري",
-        headers: ["الشهر", "عدد الدفعات", "المبلغ (بالوحدات الصغرى)", "النسبة"],
+        columns: [
+          { header: "الشهر", weight: 1.2, format: "ltr" },
+          { header: "عدد الدفعات", weight: 1, format: "number" },
+          { header: "المبلغ (بالوحدات الصغرى)", weight: 1.4, format: "number" },
+          { header: "النسبة", weight: 0.8, format: "number" },
+        ],
         rows: monthlyRows,
-        weights: [1.2, 1, 1.4, 0.8],
       },
       {
         title: "التفصيل حسب الطالب",
-        headers: ["الطالب", "المجموعة", "عدد الدفعات", "الإجمالي (بالوحدات الصغرى)", "آخر دفعة"],
+        columns: [
+          { header: "الطالب", weight: 2.4 },
+          { header: "المجموعة", weight: 1.8 },
+          { header: "عدد الدفعات", weight: 0.9, format: "number" },
+          { header: "الإجمالي (بالوحدات الصغرى)", weight: 1.3, format: "number" },
+          { header: "آخر دفعة", weight: 1.1, format: "ltr" },
+        ],
         rows: studentRows,
-        weights: [2.4, 1.8, 0.9, 1.3, 1.1],
       },
     ],
+  };
+
+  return buildFile(
+    `تقرير-الإيرادات-${label}.${format}`,
+    `income-report-${label}.${format}`,
+    document,
     format,
   );
 }

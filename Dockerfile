@@ -21,6 +21,14 @@ FROM node:22-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 
+# Chromium is used to print the Arabic RTL report HTML to PDF.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    chromium \
+    fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV CHROMIUM_PATH=/usr/bin/chromium
+
 COPY package*.json ./
 COPY --from=build /app/node_modules ./node_modules
 

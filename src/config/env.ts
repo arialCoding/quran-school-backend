@@ -27,6 +27,8 @@ const envSchema = z.object({
     .trim()
     .regex(/^[A-Z]{3}$/, "PAYMENT_CURRENCY must be a 3-letter ISO 4217 code")
     .default("DZD"),
+  /** Optional explicit path to a Chromium/Chrome executable used for PDF exports. */
+  CHROMIUM_PATH: z.string().trim().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -1,3 +1,4 @@
+import type { ReportSchool } from "./reports.document";
 import type {
   AttendanceDetailRecord,
   IncomeStudentRow,
@@ -32,6 +33,7 @@ export interface MemorizationStudentRow {
 
 export interface MemorizationExportData {
   period: ReportPeriod;
+  school?: ReportSchool;
   groupId?: number;
   groupName?: string;
   studentId?: number;
@@ -67,6 +69,7 @@ export interface AttendanceStudentRow {
 
 export interface AttendanceExportData {
   period: ReportPeriod;
+  school?: ReportSchool;
   groupId?: number;
   groupName?: string;
   studentId?: number;
@@ -85,6 +88,7 @@ export interface IncomeSummary {
 }
 
 export interface IncomeExportData {
+  school?: ReportSchool;
   summary: IncomeSummary;
   monthly: MonthlyIncomeRow[];
   students: IncomeStudentRow[];
