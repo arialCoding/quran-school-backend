@@ -45,6 +45,30 @@ function toView<
 export function createStudentRepository(db: DbExecutor) {
   // A student has at most one ACTIVE enrollment (partial unique index), so these joins never duplicate rows.
   const activeEnrollment = and(eq(enrollments.studentId, students.id), eq(enrollments.status, "ACTIVE"));
+  const whereFor = (params: {
+    search?: string;
+    groupId?: number;
+    isArchived: boolean;
+    teacherId?: number;
+  }) => {
+    const tokens = (params.search ?? "").split(/\s+/).filter(Boolean);
+    return and(
+      eq(students.isArchived, params.isArchived),
+      ...tokens.map((t) =>
+        or(like(students.firstName, `%${t}%`), like(students.lastName, `%${t}%`)),
+      ),
+      params.groupId !== undefined ? eq(enrollments.groupId, params.groupId) : undefined,
+      params.teacherId !== undefined
+        ? inArray(
+            enrollments.groupId,
+            db
+              .select({ id: teacherGroups.groupId })
+              .from(teacherGroups)
+              .where(eq(teacherGroups.teacherId, params.teacherId)),
+          )
+        : undefined,
+    );
+  };
 
   return {
     create(values: NewStudent) {
@@ -70,23 +94,7 @@ export function createStudentRepository(db: DbExecutor) {
       limit: number;
       offset: number;
     }) {
-      const tokens = (params.search ?? "").split(/\s+/).filter(Boolean);
-      const where = and(
-        eq(students.isArchived, params.isArchived),
-        ...tokens.map((t) =>
-          or(like(students.firstName, `%${t}%`), like(students.lastName, `%${t}%`)),
-        ),
-        params.groupId !== undefined ? eq(enrollments.groupId, params.groupId) : undefined,
-        params.teacherId !== undefined
-          ? inArray(
-              enrollments.groupId,
-              db
-                .select({ id: teacherGroups.groupId })
-                .from(teacherGroups)
-                .where(eq(teacherGroups.teacherId, params.teacherId)),
-            )
-          : undefined,
-      );
+      const where = whereFor(params);
 
       const items = db
         .select(studentColumns)
@@ -109,6 +117,21 @@ export function createStudentRepository(db: DbExecutor) {
           .get()?.total ?? 0;
 
       return { items, total };
+    },
+
+    listOptions(params: {
+      search?: string;
+      groupId?: number;
+      isArchived: boolean;
+      teacherId?: number;
+    }) {
+      return db
+        .select({ id: students.id, firstName: students.firstName, lastName: students.lastName })
+        .from(students)
+        .leftJoin(enrollments, activeEnrollment)
+        .where(whereFor(params))
+        .orderBy(students.lastName, students.firstName, students.id)
+        .all();
     },
 
     update(id: number, values: StudentUpdate, nowIso: string): void {

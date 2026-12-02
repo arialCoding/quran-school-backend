@@ -87,9 +87,23 @@ export const groupAttendanceStatsQuerySchema = z
   .object(dateRange)
   .refine(validDateRange, dateRangeError);
 
+const groupIdsSchema = z
+  .string()
+  .regex(/^\d+(,\d+)*$/, "groupIds must be comma-separated positive IDs")
+  .transform((value) => [...new Set(value.split(",").map(Number))])
+  .optional();
+
+export const attendanceDayQuerySchema = z.object({ date: isoDateFilterSchema });
+
+export const attendanceStatsQuerySchema = z
+  .object({ from: isoDateFilterSchema, to: isoDateFilterSchema, groupIds: groupIdsSchema })
+  .refine(validDateRange, dateRangeError);
+
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;
 export type ListSessionsQuery = z.infer<typeof listSessionsQuerySchema>;
 export type RecordAttendanceInput = z.infer<typeof recordAttendanceSchema>;
 export type UpdateAttendanceInput = z.infer<typeof updateAttendanceSchema>;
 export type StudentAttendanceQuery = z.infer<typeof studentAttendanceQuerySchema>;
 export type GroupAttendanceStatsQuery = z.infer<typeof groupAttendanceStatsQuerySchema>;
+export type AttendanceDayQuery = z.infer<typeof attendanceDayQuerySchema>;
+export type AttendanceStatsQuery = z.infer<typeof attendanceStatsQuerySchema>;

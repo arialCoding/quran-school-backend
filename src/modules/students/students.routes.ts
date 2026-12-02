@@ -8,6 +8,8 @@ import {
   createStudentSchema,
   listStudentsQuerySchema,
   updateStudentSchema,
+  studentOverviewQuerySchema,
+  studentOptionsQuerySchema,
 } from "./students.schemas";
 import { createStudentService } from "./students.service";
 
@@ -25,6 +27,8 @@ export function createStudentRouter({ db, authenticate }: Deps): Router {
   router.use(authenticate);
 
   router.post("/", adminOnly, validate(createStudentSchema), controller.create);
+  router.get("/overview", validate(studentOverviewQuerySchema, "query"), controller.overview);
+  router.get("/options", validate(studentOptionsQuerySchema, "query"), controller.options);
   router.get("/", validate(listStudentsQuerySchema, "query"), controller.list);
   router.get("/:id", idParam, controller.get);
   router.patch("/:id", idParam, validate(updateStudentSchema), controller.update); // teacher access enforced in the service

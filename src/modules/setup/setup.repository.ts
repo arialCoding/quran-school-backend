@@ -28,6 +28,13 @@ export function createSetupRepository(db: DbExecutor) {
         .values({ id: SCHOOL_ROW_ID, ...values })
         .run();
     },
+
+    updateSchool(values: Partial<SchoolInfoInput>, nowIso: string): void {
+      db.update(schoolSettings)
+        .set({ ...values, updatedAt: nowIso })
+        .where(eq(schoolSettings.id, SCHOOL_ROW_ID))
+        .run();
+    },
   };
 }
 

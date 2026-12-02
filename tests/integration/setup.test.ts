@@ -1,6 +1,7 @@
 import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { auditLogs, users } from "../../src/db/schema";
+import { hashPassword } from "../../src/shared/utils/password";
 import { createTestApp } from "../helpers/testApp";
 
 let ctx: ReturnType<typeof createTestApp>;
@@ -114,5 +115,67 @@ describe("school information", () => {
     const res = await request(ctx.app).get("/api/v1/school").set("Authorization", `Bearer ${token}`);
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject(VALID.school);
+  });
+
+  it("updates the school profile for admins, normalizes blanks and audits changed fields", async () => {
+    await setup(VALID);
+    const token = (await login(VALID.admin.username, VALID.admin.password)).body.data.token as string;
+    const res = await request(ctx.app)
+      .patch("/api/v1/school")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ directorName: "فاطمة بن صالح", phone: "", address: "وهران" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      ...VALID.school,
+      directorName: "فاطمة بن صالح",
+      phone: null,
+      address: "وهران",
+    });
+    const audit = ctx.db.select().from(auditLogs).all().find((row) => row.action === "SCHOOL_UPDATED");
+    expect(audit).toBeDefined();
+    expect(JSON.parse(audit!.details!)).toEqual({ fields: ["directorName", "phone", "address"] });
+  });
+
+  it("allows admins to create a missing profile only when a name is supplied", async () => {
+    ctx.db.insert(users).values({ username: "cli-admin", passwordHash: await hashPassword("AnyPassword1"), role: "ADMIN" }).run();
+    const token = (await login("cli-admin", "AnyPassword1")).body.data.token as string;
+    const missingName = await request(ctx.app)
+      .patch("/api/v1/school")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ phone: "0550123456" });
+    expect(missingName.status).toBe(400);
+    expect(missingName.body.error.code).toBe("SCHOOL_NAME_REQUIRED");
+
+    const created = await request(ctx.app)
+      .patch("/api/v1/school")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ name: "مدرسة الفرقان", directorName: "أحمد" });
+    expect(created.status).toBe(200);
+    expect(created.body.data).toMatchObject({
+      name: "مدرسة الفرقان",
+      directorName: "أحمد",
+      phone: null,
+      address: null,
+    });
+  });
+
+  it("restricts school updates to admins and rejects empty or invalid updates", async () => {
+    await setup(VALID);
+    const adminToken = (await login(VALID.admin.username, VALID.admin.password)).body.data.token as string;
+    const empty = await request(ctx.app).patch("/api/v1/school").set("Authorization", `Bearer ${adminToken}`).send({});
+    expect(empty.status).toBe(400);
+    const invalid = await request(ctx.app).patch("/api/v1/school").set("Authorization", `Bearer ${adminToken}`).send({ phone: "abc" });
+    expect(invalid.status).toBe(400);
+
+    const teacher = await request(ctx.app).post("/api/v1/teachers").set("Authorization", `Bearer ${adminToken}`).send({
+      username: "teacher-school",
+      password: "Teacher123",
+      firstName: "معلم",
+      lastName: "مدرسة",
+    });
+    const teacherToken = (await login("teacher-school", "Teacher123")).body.data.token as string;
+    expect(teacher.status).toBe(201);
+    expect((await request(ctx.app).patch("/api/v1/school").set("Authorization", `Bearer ${teacherToken}`).send({ name: "غير مسموح" })).status).toBe(403);
   });
 });

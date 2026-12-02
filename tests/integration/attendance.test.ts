@@ -367,3 +367,57 @@ describe("attendance", () => {
     ).toBe(401);
   });
 });
+
+describe("batched attendance reads", () => {
+  it("returns a group's students, sessions and records together and batches date-range stats", async () => {
+    const teacher = await h.makeTeacher();
+    const group = await h.makeGroup();
+    const otherGroup = await h.makeGroup();
+    await h.assignTeacher(group.id, teacher.id);
+    const student = await h.makeStudent();
+    await h.enroll(student.id, group.id, { startDate: "2020-01-01" });
+
+    const session = await h.api("post", "/api/v1/sessions", teacher.token).send({
+      groupId: group.id,
+      sessionDate: "2020-02-01",
+      startTime: "09:00",
+      endTime: "10:00",
+    });
+    await h.api("post", `/api/v1/sessions/${session.body.data.id}/attendance`, teacher.token).send({
+      records: [{ studentId: student.id, status: "LATE" }],
+    });
+
+    const day = await h.api("get", `/api/v1/groups/${group.id}/attendance/day?date=2020-02-01`, teacher.token);
+    expect(day.status).toBe(200);
+    expect(day.body.data).toMatchObject({
+      groupId: group.id,
+      date: "2020-02-01",
+      students: [{ id: student.id, currentGroup: { startDate: "2020-01-01" } }],
+      sessions: [{
+        id: session.body.data.id,
+        records: [{ studentId: student.id, status: "LATE" }],
+      }],
+    });
+
+    const stats = await h.api("get", "/api/v1/attendance/stats?from=2020-02-01&to=2020-02-01", teacher.token);
+    expect(stats.status).toBe(200);
+    expect(stats.body.data.items).toMatchObject([{
+      groupId: group.id,
+      date: "2020-02-01",
+      totalSessions: 1,
+      totalRecords: 1,
+      late: 1,
+      attended: 1,
+      eligible: 1,
+      attendanceRate: 100,
+    }]);
+
+    const outsideScope = await h.api(
+      "get",
+      `/api/v1/attendance/stats?from=2020-02-01&to=2020-02-01&groupIds=${otherGroup.id}`,
+      teacher.token,
+    );
+    expect(outsideScope.status).toBe(404);
+    expect((await h.api("get", `/api/v1/groups/${otherGroup.id}/attendance/day?date=2020-02-01`, teacher.token)).status).toBe(404);
+  });
+});

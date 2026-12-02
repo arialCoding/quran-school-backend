@@ -26,6 +26,8 @@ import type {
   RecordAttendanceInput,
   StudentAttendanceQuery,
   UpdateAttendanceInput,
+  AttendanceDayQuery,
+  AttendanceStatsQuery,
 } from "./attendance.schemas";
 import { createSessionRepository, type SessionView } from "./sessions.repository";
 
@@ -181,6 +183,75 @@ export function createAttendanceService(db: AppDatabase) {
       });
 
       return paginate(items, total, query.page, query.limit);
+    },
+
+    groupDay(auth: AuthContext, groupId: number, query: AttendanceDayQuery) {
+      const r = repos(db);
+      if (!r.groups.findById(groupId)) {
+        throw new NotFoundError("Group not found", "GROUP_NOT_FOUND");
+      }
+      r.groupAccess.assertCanAccessGroup(auth, groupId);
+      const date = query.date;
+      const students = r.enrollments.listStudentsCoveringGroup(groupId, date);
+      const sessions = r.sessions.listForDay(groupId, date);
+      const records = r.attendance.findBySessions(sessions.map((session) => session.id));
+      const recordsBySession = new Map<number, typeof records>();
+      for (const record of records) {
+        const list = recordsBySession.get(record.sessionId) ?? [];
+        list.push(record);
+        recordsBySession.set(record.sessionId, list);
+      }
+      return {
+        groupId,
+        date,
+        students,
+        sessions: sessions.map((session) => ({
+          ...session,
+          records: recordsBySession.get(session.id) ?? [],
+        })),
+      };
+    },
+
+    attendanceStats(auth: AuthContext, query: AttendanceStatsQuery) {
+      const r = repos(db);
+      let groupIds = query.groupIds;
+      if (auth.role === "TEACHER") {
+        const teacher = r.teachers.findByUserId(auth.userId);
+        if (!teacher) throw new ForbiddenError("Teacher profile not found", "TEACHER_PROFILE_NOT_FOUND");
+        const assigned = r.groups.list({ teacherId: teacher.id, limit: 1000000, offset: 0 }).items;
+        const assignedIds = new Set(assigned.map((group) => group.id));
+        if (groupIds) {
+          for (const groupId of groupIds) {
+            if (!assignedIds.has(groupId)) {
+              throw new NotFoundError("Group not found", "GROUP_NOT_FOUND");
+            }
+          }
+        } else {
+          groupIds = assigned.map((group) => group.id);
+        }
+      } else if (!groupIds) {
+        groupIds = r.groups.list({ isActive: true, limit: 1000000, offset: 0 }).items.map((group) => group.id);
+      }
+
+      for (const groupId of groupIds ?? []) {
+        if (!r.groups.findById(groupId)) throw new NotFoundError("Group not found", "GROUP_NOT_FOUND");
+      }
+
+      const items = r.attendance.statsForGroupsDateRange({
+        groupIds: groupIds ?? [],
+        from: query.from,
+        to: query.to,
+      }).map((row) => {
+        const attended = row.present + row.late;
+        const eligible = row.present + row.absent + row.late;
+        return {
+          ...row,
+          attended,
+          eligible,
+          attendanceRate: eligible === 0 ? 0 : Math.round((attended / eligible) * 10000) / 100,
+        };
+      });
+      return { from: query.from, to: query.to, items };
     },
 
     recordAttendance(auth: AuthContext, sessionId: number, input: RecordAttendanceInput) {

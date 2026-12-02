@@ -9,6 +9,8 @@ import type {
   RecordAttendanceInput,
   StudentAttendanceQuery,
   UpdateAttendanceInput,
+  AttendanceDayQuery,
+  AttendanceStatsQuery,
 } from "./attendance.schemas";
 import type { AttendanceService } from "./attendance.service";
 
@@ -33,6 +35,17 @@ export function createAttendanceController(service: AttendanceService) {
           req.query as unknown as ListSessionsQuery,
         ),
       );
+    }),
+
+    groupDay: asyncHandler(async (req, res) => {
+      sendSuccess(
+        res,
+        service.groupDay(getAuth(req), idOf(req), req.query as unknown as AttendanceDayQuery),
+      );
+    }),
+
+    attendanceStats: asyncHandler(async (req, res) => {
+      sendSuccess(res, service.attendanceStats(getAuth(req), req.query as unknown as AttendanceStatsQuery));
     }),
 
     recordAttendance: asyncHandler(async (req, res) => {

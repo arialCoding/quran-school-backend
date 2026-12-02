@@ -91,6 +91,30 @@ describe("create group", () => {
   });
 });
 
+describe("group current capacity", () => {
+  it("includes active enrollment counts in list and detail responses", async () => {
+    const group = await makeGroup({ maxCapacity: 3 });
+    const student = await api("post", "/api/v1/students").send({
+      firstName: "Capacity",
+      lastName: "Student",
+      dateOfBirth: "2015-03-01",
+    });
+    const enrollment = await api("post", "/api/v1/enrollments").send({
+      studentId: student.body.data.id,
+      groupId: group.id,
+      startDate: "2020-01-01",
+    });
+    expect(enrollment.status).toBe(201);
+
+    const list = await api("get", "/api/v1/groups");
+    expect(list.body.data.items.find((item: { id: number }) => item.id === group.id).currentCapacity).toBe(1);
+    expect((await api("get", `/api/v1/groups/${group.id}`)).body.data.currentCapacity).toBe(1);
+
+    await api("patch", `/api/v1/enrollments/${enrollment.body.data.id}/end`).send({ endDate: "2020-01-02" });
+    expect((await api("get", `/api/v1/groups/${group.id}`)).body.data.currentCapacity).toBe(0);
+  });
+});
+
 describe("access control", () => {
   it("blocks teachers from admin operations and anonymous users from everything", async () => {
     const teacher = await makeTeacher("ahmed");

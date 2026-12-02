@@ -84,6 +84,71 @@ describe("list, search and details", () => {
   });
 });
 
+describe("student options and overview", () => {
+  it("returns student selector options without pagination and honors filters", async () => {
+    const group = await h.makeGroup();
+    const assigned = await h.makeStudent({ firstName: "Ahmed", lastName: "Benali" });
+    const other = await h.makeStudent({ firstName: "Omar", lastName: "Test" });
+    await h.enroll(assigned.id, group.id, { startDate: "2020-01-01" });
+
+    const all = await h.api("get", "/api/v1/students/options");
+    expect(all.body.data.items).toHaveLength(2);
+    expect(all.body.data.pagination).toBeUndefined();
+
+    const filtered = await h.api("get", `/api/v1/students/options?search=Ahmed&groupId=${group.id}`);
+    expect(filtered.body.data.items).toEqual([{ id: assigned.id, firstName: "Ahmed", lastName: "Benali" }]);
+
+    const teacher = await h.makeTeacher();
+    await h.assignTeacher(group.id, teacher.id);
+    const teacherOptions = await h.api("get", "/api/v1/students/options", teacher.token);
+    expect(teacherOptions.body.data.items.map((student: { id: number }) => student.id)).toEqual([assigned.id]);
+    expect(other.id).not.toBe(assigned.id);
+  });
+
+  it("returns paginated students with memorization progress and daily attendance in one overview", async () => {
+    const group = await h.makeGroup();
+    const student = await h.makeStudent({ firstName: "Yacine", lastName: "Amrani" });
+    await h.enroll(student.id, group.id, { startDate: "2020-01-01" });
+
+    await h.api("post", "/api/v1/memorization").send({
+      studentId: student.id,
+      groupId: group.id,
+      type: "NEW",
+      startSurahNumber: 1,
+      startVerse: 1,
+      endSurahNumber: 1,
+      endVerse: 3,
+      evaluation: 4,
+      sessionDate: "2020-02-01",
+    });
+    const session = await h.api("post", "/api/v1/sessions").send({
+      groupId: group.id,
+      sessionDate: "2020-02-01",
+      startTime: "09:00",
+      endTime: "10:00",
+    });
+    await h.api("post", `/api/v1/sessions/${session.body.data.id}/attendance`).send({
+      records: [{ studentId: student.id, status: "PRESENT" }],
+    });
+
+    const overview = await h.api("get", "/api/v1/students/overview?date=2020-02-01&page=1&limit=1");
+    expect(overview.status).toBe(200);
+    expect(overview.body.data).toMatchObject({ page: 1, total: 1, totalPages: 1 });
+    expect(overview.body.data.items[0]).toMatchObject({
+      id: student.id,
+      currentGroup: { id: group.id },
+      memorizationProgress: {
+        newSessions: 1,
+        revisionSessions: 0,
+        totalSessions: 1,
+        totalRecordedVerses: 3,
+        averageEvaluation: 4,
+      },
+      todayAttendance: [{ sessionId: session.body.data.id, status: "PRESENT" }],
+    });
+  });
+});
+
 describe("update student", () => {
   it("updates given fields and allows clearing optional ones", async () => {
     const s = await h.makeStudent({ guardianPhone: "0661 22 33 44" });

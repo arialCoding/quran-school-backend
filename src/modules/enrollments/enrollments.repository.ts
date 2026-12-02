@@ -1,6 +1,6 @@
-import { and, count, desc, eq, gte, isNull, lte, max, or } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull, lte, max, or } from "drizzle-orm";
 import type { DbExecutor } from "../../config/database";
-import { enrollments, groups } from "../../db/schema";
+import { enrollments, groups, students } from "../../db/schema";
 
 export type NewEnrollment = typeof enrollments.$inferInsert;
 
@@ -71,6 +71,17 @@ export function createEnrollmentRepository(db: DbExecutor) {
       );
     },
 
+    countActiveByGroups(groupIds: number[]): Map<number, number> {
+      if (groupIds.length === 0) return new Map();
+      const rows = db
+        .select({ groupId: enrollments.groupId, total: count() })
+        .from(enrollments)
+        .where(and(inArray(enrollments.groupId, groupIds), eq(enrollments.status, "ACTIVE")))
+        .groupBy(enrollments.groupId)
+        .all();
+      return new Map(rows.map((row) => [row.groupId, Number(row.total)]));
+    },
+
     latestEndDate(studentId: number): string | null {
       return (
         db
@@ -88,6 +99,41 @@ export function createEnrollmentRepository(db: DbExecutor) {
         .innerJoin(groups, eq(enrollments.groupId, groups.id))
         .where(eq(enrollments.studentId, studentId))
         .orderBy(desc(enrollments.startDate), desc(enrollments.id))
+        .all();
+    },
+
+    listStudentsCoveringGroup(groupId: number, date: string) {
+      return db
+        .select({
+          id: students.id,
+          firstName: students.firstName,
+          lastName: students.lastName,
+          dateOfBirth: students.dateOfBirth,
+          guardianPhone: students.guardianPhone,
+          schoolLevel: students.schoolLevel,
+          initialMemorization: students.initialMemorization,
+          isArchived: students.isArchived,
+          createdAt: students.createdAt,
+          updatedAt: students.updatedAt,
+          currentGroup: {
+            id: groups.id,
+            name: groups.name,
+            enrollmentId: enrollments.id,
+            startDate: enrollments.startDate,
+          },
+        })
+        .from(enrollments)
+        .innerJoin(students, eq(enrollments.studentId, students.id))
+        .innerJoin(groups, eq(enrollments.groupId, groups.id))
+        .where(
+          and(
+            eq(enrollments.groupId, groupId),
+            eq(students.isArchived, false),
+            lte(enrollments.startDate, date),
+            or(isNull(enrollments.endDate), gte(enrollments.endDate, date)),
+          ),
+        )
+        .orderBy(students.lastName, students.firstName, students.id)
         .all();
     },
 

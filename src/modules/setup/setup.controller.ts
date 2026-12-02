@@ -1,6 +1,7 @@
 import { asyncHandler } from "../../shared/utils/asyncHandler";
 import { sendSuccess } from "../../shared/utils/response";
-import type { InitialSetupInput } from "./setup.schemas";
+import { getAuth } from "../../middleware/authenticate";
+import type { InitialSetupInput, SchoolUpdateInput } from "./setup.schemas";
 import type { SetupService } from "./setup.service";
 
 export function createSetupController(service: SetupService) {
@@ -16,6 +17,14 @@ export function createSetupController(service: SetupService) {
 
     getSchool: asyncHandler(async (_req, res) => {
       sendSuccess(res, service.getSchool());
+    }),
+
+    updateSchool: asyncHandler(async (req, res) => {
+      sendSuccess(
+        res,
+        service.updateSchool(getAuth(req).userId, req.body as SchoolUpdateInput),
+        { message: "School information updated successfully" },
+      );
     }),
   };
 }

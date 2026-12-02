@@ -121,6 +121,30 @@ export function createMemorizationRepository(db: DbExecutor) {
         .all();
     },
 
+    listForStudents(params: { studentIds: number[]; teacherId?: number; from?: string; to?: string }) {
+      if (params.studentIds.length === 0) return [];
+      return db
+        .select(columns)
+        .from(memorizationRecords)
+        .where(
+          and(
+            inArray(memorizationRecords.studentId, params.studentIds),
+            params.teacherId !== undefined
+              ? inArray(
+                  memorizationRecords.groupId,
+                  db
+                    .select({ id: teacherGroups.groupId })
+                    .from(teacherGroups)
+                    .where(eq(teacherGroups.teacherId, params.teacherId)),
+                )
+              : undefined,
+            params.from !== undefined ? gte(memorizationRecords.sessionDate, params.from) : undefined,
+            params.to !== undefined ? lte(memorizationRecords.sessionDate, params.to) : undefined,
+          ),
+        )
+        .all();
+    },
+
     update(id: number, values: MemorizationUpdate): void {
       db.update(memorizationRecords).set(values).where(eq(memorizationRecords.id, id)).run();
     },

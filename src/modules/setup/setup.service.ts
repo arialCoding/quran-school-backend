@@ -1,10 +1,10 @@
 import type { AppDatabase } from "../../config/database";
-import { ConflictError, NotFoundError } from "../../shared/errors/AppError";
+import { BadRequestError, ConflictError, NotFoundError } from "../../shared/errors/AppError";
 import { hashPassword } from "../../shared/utils/password";
 import { createAuditRepository } from "../audit/audit.repository";
 import { createAuthRepository } from "../auth/auth.repository";
 import { createSetupRepository } from "./setup.repository";
-import type { InitialSetupInput } from "./setup.schemas";
+import type { InitialSetupInput, SchoolUpdateInput } from "./setup.schemas";
 
 type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
@@ -63,6 +63,40 @@ export function createSetupService(db: AppDatabase) {
       const school = createSetupRepository(db).findSchool();
       if (!school) throw new NotFoundError("School information not found", "SCHOOL_NOT_FOUND");
       return school;
+    },
+
+    updateSchool(actorId: number, input: SchoolUpdateInput) {
+      return db.transaction((tx) => {
+        const setup = createSetupRepository(tx);
+        const current = setup.findSchool();
+
+        if (!current) {
+          if (!input.name) {
+            throw new BadRequestError(
+              "School name is required when creating the school profile",
+              "SCHOOL_NAME_REQUIRED",
+            );
+          }
+          setup.createSchool({
+            name: input.name,
+            directorName: input.directorName ?? null,
+            phone: input.phone ?? null,
+            address: input.address ?? null,
+          });
+        } else {
+          setup.updateSchool(input, new Date().toISOString());
+        }
+
+        repos(tx).audit.log({
+          userId: actorId,
+          action: "SCHOOL_UPDATED",
+          entityType: "school",
+          entityId: 1,
+          details: { fields: Object.keys(input) },
+        });
+
+        return setup.findSchool();
+      });
     },
   };
 }

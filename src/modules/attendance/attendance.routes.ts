@@ -10,6 +10,8 @@ import {
   recordAttendanceSchema,
   studentAttendanceQuerySchema,
   updateAttendanceSchema,
+  attendanceDayQuerySchema,
+  attendanceStatsQuerySchema,
 } from "./attendance.schemas";
 import { createAttendanceService } from "./attendance.service";
 
@@ -23,6 +25,20 @@ export function createAttendanceRouter({ db, authenticate }: Deps): Router {
   const idParam = validate(idParamSchema, "params");
 
   const router = Router();
+
+  router.get(
+    "/attendance/stats",
+    authenticate,
+    validate(attendanceStatsQuerySchema, "query"),
+    controller.attendanceStats,
+  );
+  router.get(
+    "/groups/:id/attendance/day",
+    authenticate,
+    idParam,
+    validate(attendanceDayQuerySchema, "query"),
+    controller.groupDay,
+  );
 
   // Sessions
   router.post(

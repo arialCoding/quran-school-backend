@@ -62,5 +62,14 @@ export function createSessionRepository(db: DbExecutor) {
 
       return { items, total };
     },
+
+    listForDay(groupId: number, date: string): SessionView[] {
+      return db
+        .select(columns)
+        .from(sessions)
+        .where(and(eq(sessions.groupId, groupId), eq(sessions.sessionDate, date)))
+        .orderBy(desc(sessions.sessionDate), desc(sessions.startTime), desc(sessions.id))
+        .all();
+    },
   };
 }

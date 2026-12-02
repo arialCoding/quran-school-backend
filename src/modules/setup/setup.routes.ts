@@ -3,9 +3,10 @@ import { rateLimit } from "express-rate-limit";
 import type { AppDatabase } from "../../config/database";
 import { env } from "../../config/env";
 import { validate } from "../../middleware/validate";
+import { authorize } from "../../middleware/authorize";
 import { AppError } from "../../shared/errors/AppError";
 import { createSetupController } from "./setup.controller";
-import { initialSetupSchema } from "./setup.schemas";
+import { initialSetupSchema, schoolUpdateSchema } from "./setup.schemas";
 import { createSetupService } from "./setup.service";
 
 interface Deps {
@@ -39,5 +40,6 @@ export function createSchoolRouter({ db, authenticate }: Deps): Router {
 
   const router = Router();
   router.get("/", authenticate, controller.getSchool);
+  router.patch("/", authenticate, authorize("ADMIN"), validate(schoolUpdateSchema), controller.updateSchool);
   return router;
 }

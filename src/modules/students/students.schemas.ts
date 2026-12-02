@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isoDateSchema, listQuerySchema, nameSchema, phoneSchema } from "../../shared/utils/schemas";
+import { isoDateFilterSchema, isoDateSchema, listQuerySchema, nameSchema, phoneSchema } from "../../shared/utils/schemas";
 
 const schoolLevel = z.string().trim().min(1).max(50);
 const initialMemorization = z.string().trim().min(1).max(500);
@@ -35,6 +35,19 @@ export const listStudentsQuerySchema = listQuerySchema.extend({
     .transform((v) => v === "true"),
 });
 
+export const studentOverviewQuerySchema = listStudentsQuerySchema.extend({
+  date: isoDateFilterSchema.optional(),
+});
+
+export const studentOptionsQuerySchema = listQuerySchema
+  .pick({ search: true })
+  .extend({
+    groupId: z.coerce.number().int().positive().optional(),
+    isArchived: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  });
+
 export type CreateStudentInput = z.infer<typeof createStudentSchema>;
 export type UpdateStudentInput = z.infer<typeof updateStudentSchema>;
 export type ListStudentsQuery = z.infer<typeof listStudentsQuerySchema>;
+export type StudentOverviewQuery = z.infer<typeof studentOverviewQuerySchema>;
+export type StudentOptionsQuery = z.infer<typeof studentOptionsQuerySchema>;

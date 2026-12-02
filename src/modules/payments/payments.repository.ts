@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, lte, sql } from "drizzle-orm";
 import type { DbExecutor } from "../../config/database";
-import { payments } from "../../db/schema";
+import { payments, students } from "../../db/schema";
 
 export type NewPayment = typeof payments.$inferInsert;
 
@@ -15,6 +15,7 @@ export interface PaymentView {
   notes: string | null;
   recordedBy: number;
   createdAt: string;
+  student: { id: number; firstName: string; lastName: string };
 }
 
 interface PaymentFilters {
@@ -34,6 +35,11 @@ const columns = {
   notes: payments.notes,
   recordedBy: payments.recordedBy,
   createdAt: payments.createdAt,
+  student: {
+    id: students.id,
+    firstName: students.firstName,
+    lastName: students.lastName,
+  },
 };
 
 export function createPaymentRepository(db: DbExecutor) {
@@ -50,11 +56,17 @@ export function createPaymentRepository(db: DbExecutor) {
 
   return {
     create(values: NewPayment): PaymentView {
-      return db.insert(payments).values(values).returning(columns).get()!;
+      const { id } = db.insert(payments).values(values).returning({ id: payments.id }).get()!;
+      return this.findById(id)!;
     },
 
     findById(id: number): PaymentView | undefined {
-      return db.select(columns).from(payments).where(eq(payments.id, id)).get();
+      return db
+        .select(columns)
+        .from(payments)
+        .innerJoin(students, eq(payments.studentId, students.id))
+        .where(eq(payments.id, id))
+        .get();
     },
 
     list(params: PaymentFilters & { limit: number; offset: number }) {
@@ -63,6 +75,7 @@ export function createPaymentRepository(db: DbExecutor) {
       const items = db
         .select(columns)
         .from(payments)
+        .innerJoin(students, eq(payments.studentId, students.id))
         .where(where)
         .orderBy(desc(payments.paymentDate), desc(payments.id))
         .limit(params.limit)

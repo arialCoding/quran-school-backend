@@ -8,6 +8,7 @@ import { createGroupAccess } from "./groupAccess";
 import { createGroupRepository } from "./groups.repository";
 import type { CreateGroupInput, ListGroupsQuery, UpdateGroupInput } from "./groups.schemas";
 import { createTeacherGroupRepository } from "./teacherGroups.repository";
+import { createEnrollmentRepository } from "../enrollments/enrollments.repository";
 
 function mustGroup<T>(row: T | undefined): T {
   if (!row) throw new NotFoundError("Group not found", "GROUP_NOT_FOUND");
@@ -21,13 +22,18 @@ export function createGroupService(db: AppDatabase) {
     teachers: createTeacherRepository(tx),
     audit: createAuditRepository(tx),
     access: createGroupAccess(tx),
+    enrollments: createEnrollmentRepository(tx),
   });
 
   type Repos = ReturnType<typeof repos>;
 
   const view = (r: Repos, id: number) => {
     const group = mustGroup(r.groups.findById(id));
-    return { ...group, teachers: r.links.listTeachersOfGroup(id) };
+    return {
+      ...group,
+      currentCapacity: r.enrollments.countActiveInGroup(id),
+      teachers: r.links.listTeachersOfGroup(id),
+    };
   };
 
   return {
@@ -61,8 +67,10 @@ export function createGroupService(db: AppDatabase) {
         offset: (page - 1) * limit,
       });
       const teachersByGroup = r.links.listTeachersOfGroups(items.map(({ id }) => id));
+      const capacityByGroup = r.enrollments.countActiveByGroups(items.map(({ id }) => id));
       const itemsWithTeachers = items.map((group) => ({
         ...group,
+        currentCapacity: capacityByGroup.get(group.id) ?? 0,
         teachers: teachersByGroup.get(group.id) ?? [],
       }));
       return paginate(itemsWithTeachers, total, page, limit);

@@ -6,6 +6,8 @@ import type {
   CreateStudentInput,
   ListStudentsQuery,
   UpdateStudentInput,
+  StudentOverviewQuery,
+  StudentOptionsQuery,
 } from "./students.schemas";
 import type { StudentService } from "./students.service";
 
@@ -20,6 +22,14 @@ export function createStudentController(service: StudentService) {
 
     list: asyncHandler(async (req, res) => {
       sendSuccess(res, service.list(getAuth(req), req.query as unknown as ListStudentsQuery));
+    }),
+
+    overview: asyncHandler(async (req, res) => {
+      sendSuccess(res, service.overview(getAuth(req), req.query as unknown as StudentOverviewQuery));
+    }),
+
+    options: asyncHandler(async (req, res) => {
+      sendSuccess(res, service.options(getAuth(req), req.query as unknown as StudentOptionsQuery));
     }),
 
     get: asyncHandler(async (req, res) => {

@@ -39,6 +39,7 @@ describe("payments", () => {
       periodEnd: "2020-11-30",
       notes: null,
       recordedBy: adminId,
+      student: { id: s1.id, firstName: "Student1", lastName: "Test" },
     });
     expect(p1.body.data.id).toBeGreaterThan(0);
     expect(p1.body.data.createdAt).toEqual(expect.any(String));

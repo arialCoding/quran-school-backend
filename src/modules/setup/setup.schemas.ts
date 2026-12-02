@@ -21,6 +21,12 @@ export const schoolInfoSchema = z.object({
   address: optionalText(200),
 });
 
+export const schoolUpdateSchema = schoolInfoSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one field is required",
+  });
+
 export const initialSetupSchema = z.object({
   admin: z.object({
     username: usernameSchema,
@@ -30,4 +36,5 @@ export const initialSetupSchema = z.object({
 });
 
 export type SchoolInfoInput = z.infer<typeof schoolInfoSchema>;
+export type SchoolUpdateInput = z.infer<typeof schoolUpdateSchema>;
 export type InitialSetupInput = z.infer<typeof initialSetupSchema>;
