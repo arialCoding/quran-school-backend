@@ -43,6 +43,17 @@ curl http://localhost:3000/api/v1/health
 | `npm test` | Run tests once |
 | `npm run seed:test` | Seed a fresh local database with demo data |
 | `npm run seed:docker` | Seed the fresh database inside the running `backend-api` container |
+| `npm run build:desktop` | Compile backend + stage the frontend build |
+| `npm run desktop:dev` | Run the Electron host locally |
+| `npm run dist:win` | Build the Windows installer (on Windows) |
+| `npm run dist:linux` | Build the Linux AppImage/deb (on Linux) |
+
+## Desktop deployment
+
+The packaged app is a browser-based LAN host: the host machine runs the server
+and serves the React frontend; phones and other computers simply open the shown
+URL. See **[docs/PACKAGING.md](./docs/PACKAGING.md)** for build outputs, data
+locations, firewall notes and the Electron architecture.
 
 ## Seeding test data
 

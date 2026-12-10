@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { env } from "../../config/env";
 import type {
   ReportDocument,
   SummaryItem,
@@ -10,11 +11,19 @@ import type {
 
 function fontPath(filename: string): string {
   const candidates = [
+    env.REPORT_FONTS_DIR && path.join(env.REPORT_FONTS_DIR, filename),
     path.resolve(__dirname, "../../../assets/fonts", filename),
     path.resolve(__dirname, "../../../../assets/fonts", filename),
-  ];
+    path.resolve(process.cwd(), "assets/fonts", filename),
+  ].filter((value): value is string => Boolean(value));
   const resolved = candidates.find(existsSync);
-  if (!resolved) throw new Error(`Arabic report font not found: ${filename}`);
+  if (!resolved) {
+    throw new Error(
+      `Arabic report font not found: ${filename}. Looked in:\n${candidates
+        .map((candidate) => `  - ${candidate}`)
+        .join("\n")}`,
+    );
+  }
   return resolved;
 }
 

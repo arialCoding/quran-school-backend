@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Quran School — Host</title>
+    <style>
+      :root {
+        --brand: #0e3d2b;
+        --brand-soft: #e7f0ea;
+        --gold: #c9a227;
+        --ink: #1c2a23;
+        --muted: #64746b;
+        --line: #e3e7e2;
+        --bg: #f7f5ef;
+        --danger: #a63a32;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 22px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Segoe UI", "Noto Naskh Arabic", "DejaVu Sans", sans-serif;
+        font-size: 14px;
+      }
+
+      .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .logo {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+      }
+
+      h1 {
+        font-size: 17px;
+        margin: 0;
+      }
+
+      .sub {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 2px;
+      }
+
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--brand-soft);
+        color: var(--brand);
+        border-radius: 999px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #1f9d55;
+      }
+
+      .card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px;
+        margin-bottom: 14px;
+      }
+
+      .label {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 6px;
+      }
+
+      .url {
+        direction: ltr;
+        text-align: left;
+        font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+        font-size: 15px;
+        font-weight: 600;
+        word-break: break-all;
+      }
+
+      .url.local {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .qr-wrap {
+        display: flex;
+        justify-content: center;
+        padding: 10px 0 4px;
+      }
+
+      .qr-wrap img {
+        width: 210px;
+        height: 210px;
+        image-rendering: pixelated;
+        border-radius: 10px;
+        background: #fff;
+      }
+
+      .hint {
+        color: var(--muted);
+        font-size: 12px;
+        text-align: center;
+        line-height: 1.7;
+      }
+
+      .row {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      button {
+        flex: 1;
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--ink);
+        border-radius: 10px;
+        padding: 9px 10px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      button:hover {
+        background: #f2f5f2;
+      }
+
+      button.primary {
+        background: var(--brand);
+        border-color: var(--brand);
+        color: #fff;
+      }
+
+      button.primary:hover {
+        background: #0b3022;
+      }
+
+      button.danger {
+        color: var(--danger);
+      }
+
+      .urls {
+        margin: 8px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .urls li {
+        direction: ltr;
+        text-align: left;
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 12px;
+        color: var(--muted);
+        padding: 3px 0;
+        word-break: break-all;
+      }
+
+      .warning {
+        background: #fdf3e2;
+        border: 1px solid #f0d9ab;
+        color: #7a5a12;
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 12px;
+        line-height: 1.7;
+        margin-bottom: 14px;
+      }
+
+      .switch {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        cursor: pointer;
+      }
+
+      .switch input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--brand);
+      }
+
+      .footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--muted);
+        font-size: 11px;
+        margin-top: 18px;
+      }
+
+      details {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      details summary {
+        cursor: pointer;
+      }
+
+      details p {
+        line-height: 1.8;
+        margin: 8px 0 0;
+      }
+
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="head">
+      <div class="brand">
+        <img class="logo" src="icons/192x192.png" alt="" />
+        <div>
+          <h1>مدرسة القرآن</h1>
+          <div class="sub">الخادم المحلي • LAN Host</div>
+        </div>
+      </div>
+      <span class="status"><span class="dot"></span> يعمل</span>
+    </div>
+
+    <div id="warning" class="warning hidden">
+      لم يتم العثور على عنوان شبكة محلية. تأكد من اتصال الجهاز بالشبكة (Wi‑Fi أو
+      Ethernet) ثم أعد تشغيل التطبيق.
+    </div>
+
+    <div class="card">
+      <div class="label">عنوان الوصول من الأجهزة الأخرى</div>
+      <div id="lanUrl" class="url">—</div>
+      <div class="qr-wrap">
+        <img id="qr" alt="QR code" />
+      </div>
+      <div class="hint">
+        امسح الرمز بكاميرا الهاتف أو افتح العنوان في المتصفح. يجب أن تكون الأجهزة
+        على نفس الشبكة.
+      </div>
+      <div class="row">
+        <button id="copy" class="primary">نسخ العنوان</button>
+        <button id="open">فتح في المتصفح</button>
+      </div>
+      <details id="more">
+        <summary>عناوين الشبكة الأخرى</summary>
+        <ul id="urls" class="urls"></ul>
+      </details>
+    </div>
+
+    <div class="card">
+      <div class="label">على هذا الجهاز</div>
+      <div id="localUrl" class="url local">—</div>
+    </div>
+
+    <div class="card">
+      <label class="switch">
+        <span>تشغيل الخادم تلقائياً عند بدء التشغيل</span>
+        <input id="autostart" type="checkbox" />
+      </label>
+    </div>
+
+    <div class="row">
+      <button id="backup">إنشاء نسخة احتياطية</button>
+      <button id="data">فتح مجلد البيانات</button>
+    </div>
+
+    <details>
+      <summary>ماذا أفعل إذا لم تعمل الأجهزة الأخرى؟</summary>
+      <p>
+        على Windows: اسمح للتطبيق بالمرور عبر جدار الحماية عند ظهور النافذة، أو
+        أضف قاعدة للمنفذ <span dir="ltr" id="portText">3000</span>. على Linux:
+        <span dir="ltr">sudo ufw allow 3000/tcp</span>. تأكد أيضاً أن الجهاز
+        والهاتف على نفس شبكة Wi‑Fi.
+      </p>
+    </details>
+
+    <div class="footer">
+      <span id="version">v0.1.0</span>
+      <button id="quit" class="danger" style="flex: 0; padding: 6px 14px">
+        إيقاف الخادم
+      </button>
+    </div>
+
+    <script src="control-window.js"></script>
+  </body>
+</html>

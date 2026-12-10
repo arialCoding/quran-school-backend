@@ -8,3 +8,7 @@ dist/
 !data/.gitkeep
 backups/
 !backups/.gitkeep
+
+# Desktop packaging output
+/desktop/web/
+/release/

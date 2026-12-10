@@ -1,0 +1,80 @@
+appId: dz.quranschool.app
+productName: Quran School
+copyright: Copyright © Quran School
+
+directories:
+  output: release
+  buildResources: desktop/icons
+
+# The packaged entry point is the Electron host, not the bare server.
+extraMetadata:
+  main: desktop/main.js
+
+asar: true
+npmRebuild: true
+compression: maximum
+
+files:
+  - dist/**/*
+  - desktop/**/*
+  - package.json
+  - "!desktop/web/**/*"
+  - "!**/*.map"
+
+asarUnpack:
+  - "**/*.node"
+  - node_modules/better-sqlite3/**/*
+  - node_modules/argon2/**/*
+
+extraResources:
+  - from: desktop/web
+    to: web
+  - from: src/db/migrations
+    to: migrations
+  - from: assets/fonts
+    to: fonts
+
+win:
+  icon: icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+
+nsis:
+  artifactName: QuranSchool-Setup-${version}.${ext}
+  oneClick: false
+  perMachine: true
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Quran School
+  include: desktop/installer.nsh
+  deleteAppDataOnUninstall: false
+
+portable:
+  artifactName: QuranSchool-${version}-portable.${ext}
+
+linux:
+  icon: 512x512.png
+  executableName: quran-school
+  category: Education
+  synopsis: Quran school management system (local LAN host)
+  description: >-
+    Runs the Quran School server on this machine and lets teachers and staff
+    connect from any browser on the same network.
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+
+appImage:
+  artifactName: QuranSchool-${version}-${arch}.${ext}
+
+deb:
+  artifactName: QuranSchool-${version}-${arch}.${ext}
+  priority: optional
+  afterInstall: desktop/linux-after-install.sh

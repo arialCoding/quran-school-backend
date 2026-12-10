@@ -1,0 +1,85 @@
+name: Build desktop installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows installer
+            os: windows-latest
+            target: --win
+            artifact: release/*.exe
+          - name: Linux packages
+            os: ubuntu-22.04
+            target: --linux
+            artifact: release/*.AppImage
+
+    steps:
+      - name: Checkout backend
+        uses: actions/checkout@v4
+
+      - name: Checkout frontend
+        uses: actions/checkout@v4
+        with:
+          repository: arialCoding/quran-school
+          path: frontend
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: /api/v1
+        run: npm run build
+
+      - name: Build backend
+        run: npm run build && npm run build:assets
+
+      - name: Stage frontend build
+        env:
+          FRONTEND_DIR: ${{ github.workspace }}/frontend
+          SKIP_WEB_BUILD: "1"
+        run: npm run build:web
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        run: npx electron-builder --config desktop/electron-builder.yml --win --publish never
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: npx electron-builder --config desktop/electron-builder.yml --linux --publish never
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ runner.os }}-installers
+          path: |
+            release/*.exe
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error

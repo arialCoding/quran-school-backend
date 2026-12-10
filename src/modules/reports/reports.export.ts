@@ -6,7 +6,7 @@ import type {
   TableSection,
 } from "./reports.document";
 import { renderReportFooterTemplate, renderReportHtml } from "./reports.html";
-import { renderHtmlToPdf } from "./reports.pdf";
+import { puppeteerPdfRenderer, type PdfRenderer } from "./reports.pdf";
 import type {
   AttendanceExportData,
   IncomeExportData,
@@ -79,8 +79,9 @@ async function pdfFile(
   filename: string,
   fallbackFilename: string,
   document: ReportDocument,
+  renderer: PdfRenderer,
 ): Promise<ReportFile> {
-  const body = await renderHtmlToPdf(
+  const body = await renderer.render(
     renderReportHtml(document),
     renderReportFooterTemplate(document),
   );
@@ -97,10 +98,11 @@ function buildFile(
   fallbackFilename: string,
   document: ReportDocument,
   format: ExportFormat,
+  renderer: PdfRenderer,
 ): Promise<ReportFile> | ReportFile {
   return format === "csv"
     ? csvFile(filename, fallbackFilename, document.summary, document.sections)
-    : pdfFile(filename, fallbackFilename, document);
+    : pdfFile(filename, fallbackFilename, document, renderer);
 }
 
 function metaForScope(
@@ -117,6 +119,7 @@ function metaForScope(
 export function buildMemorizationExport(
   data: MemorizationExportData,
   format: ExportFormat,
+  renderer: PdfRenderer = puppeteerPdfRenderer,
 ): Promise<ReportFile> | ReportFile {
   const label = periodLabel(data.period);
   const summary: SummaryItem[] = [
@@ -200,12 +203,14 @@ export function buildMemorizationExport(
     `memorization-report-${label}.${format}`,
     document,
     format,
+    renderer,
   );
 }
 
 export function buildAttendanceExport(
   data: AttendanceExportData,
   format: ExportFormat,
+  renderer: PdfRenderer = puppeteerPdfRenderer,
 ): Promise<ReportFile> | ReportFile {
   const label = periodLabel(data.period);
   const summary: SummaryItem[] = [
@@ -264,12 +269,14 @@ export function buildAttendanceExport(
     `attendance-report-${label}.${format}`,
     document,
     format,
+    renderer,
   );
 }
 
 export function buildIncomeExport(
   data: IncomeExportData,
   format: ExportFormat,
+  renderer: PdfRenderer = puppeteerPdfRenderer,
 ): Promise<ReportFile> | ReportFile {
   const label =
     data.summary.month !== undefined
@@ -343,5 +350,6 @@ export function buildIncomeExport(
     `income-report-${label}.${format}`,
     document,
     format,
+    renderer,
   );
 }

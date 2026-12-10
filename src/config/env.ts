@@ -1,4 +1,5 @@
 import "dotenv/config";
+import path from "node:path";
 import { z } from "zod";
 
 const envSchema = z.object({
@@ -29,12 +30,35 @@ const envSchema = z.object({
     .default("DZD"),
   /** Optional explicit path to a Chromium/Chrome executable used for PDF exports. */
   CHROMIUM_PATH: z.string().trim().optional(),
+
+  /**
+   * Directory used for user data (database, backups, logs) when the app is
+   * packaged. Desktop shells set this to the OS application-data folder.
+   * When set and DATABASE_PATH is not supplied explicitly, the database is
+   * stored at `${DATA_DIR}/quran-school.db`.
+   */
+  DATA_DIR: z.string().trim().optional(),
+  /** Directory containing the compiled frontend (index.html + assets). */
+  WEB_DIR: z.string().trim().optional(),
+  /** Directory containing the Drizzle migration folders. */
+  MIGRATIONS_DIR: z.string().trim().optional(),
+  /** Directory containing the Arabic fonts used by PDF reports. */
+  REPORT_FONTS_DIR: z.string().trim().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
 
+function withDerivedDefaults(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  if (!source.DATA_DIR || source.DATABASE_PATH) return source;
+
+  return {
+    ...source,
+    DATABASE_PATH: path.join(source.DATA_DIR, "quran-school.db"),
+  };
+}
+
 function loadEnv(): Env {
-  const result = envSchema.safeParse(process.env);
+  const result = envSchema.safeParse(withDerivedDefaults(process.env));
   if (!result.success) {
     const problems = result.error.issues
       .map((issue) => `  - ${issue.path.join(".") || "(root)"}: ${issue.message}`)

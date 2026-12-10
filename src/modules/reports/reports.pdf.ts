@@ -1,6 +1,11 @@
 import { existsSync } from "node:fs";
-import puppeteer, { type Browser } from "puppeteer-core";
+import type { Browser } from "puppeteer-core";
 import { env } from "../../config/env";
+
+export interface PdfRenderer {
+  render(html: string, footerTemplate: string): Promise<Buffer>;
+  close?(): Promise<void>;
+}
 
 let browserPromise: Promise<Browser> | null = null;
 
@@ -33,6 +38,10 @@ function findChromium(): string {
 }
 
 async function launchBrowser(): Promise<Browser> {
+  // Loaded lazily so the packaged desktop build (which injects its own
+  // Electron renderer) never needs Puppeteer at runtime.
+  const puppeteer: typeof import("puppeteer-core") = require("puppeteer-core");
+
   const browser = await puppeteer.launch({
     executablePath: findChromium(),
     headless: true,
@@ -115,3 +124,12 @@ export async function closePdfBrowser(): Promise<void> {
     // The browser may already have exited; nothing to clean up.
   }
 }
+
+/**
+ * Default renderer for server/Docker deployments. Desktop shells inject their
+ * own implementation (Electron ships Chromium, so no system browser is needed).
+ */
+export const puppeteerPdfRenderer: PdfRenderer = {
+  render: renderHtmlToPdf,
+  close: closePdfBrowser,
+};

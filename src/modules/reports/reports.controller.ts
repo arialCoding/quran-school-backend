@@ -8,6 +8,7 @@ import {
   buildMemorizationExport,
   type ReportFile,
 } from "./reports.export";
+import { puppeteerPdfRenderer, type PdfRenderer } from "./reports.pdf";
 import type {
   AttendanceExportQuery,
   AttendanceReportQuery,
@@ -27,7 +28,10 @@ function sendFile(res: Response, file: ReportFile): void {
   res.send(file.body);
 }
 
-export function createReportsController(service: ReportsService) {
+export function createReportsController(
+  service: ReportsService,
+  pdfRenderer: PdfRenderer = puppeteerPdfRenderer,
+) {
   return {
     dashboard: asyncHandler(async (req, res) => {
       sendSuccess(res, service.dashboard(getAuth(req)));
@@ -63,19 +67,19 @@ export function createReportsController(service: ReportsService) {
     exportMemorization: asyncHandler(async (req, res) => {
       const { format, ...query } = req.query as unknown as MemorizationExportQuery;
       const data = service.memorizationExport(getAuth(req), query);
-      sendFile(res, await buildMemorizationExport(data, format));
+      sendFile(res, await buildMemorizationExport(data, format, pdfRenderer));
     }),
 
     exportAttendance: asyncHandler(async (req, res) => {
       const { format, ...query } = req.query as unknown as AttendanceExportQuery;
       const data = service.attendanceExport(getAuth(req), query);
-      sendFile(res, await buildAttendanceExport(data, format));
+      sendFile(res, await buildAttendanceExport(data, format, pdfRenderer));
     }),
 
     exportIncome: asyncHandler(async (req, res) => {
       const { format, ...query } = req.query as unknown as IncomeExportQuery;
       const data = service.incomeExport(getAuth(req), query);
-      sendFile(res, await buildIncomeExport(data, format));
+      sendFile(res, await buildIncomeExport(data, format, pdfRenderer));
     }),
   };
 }

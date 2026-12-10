@@ -3,6 +3,7 @@ import type { AppDatabase } from "../../config/database";
 import { authorize } from "../../middleware/authorize";
 import { validate } from "../../middleware/validate";
 import { createReportsController } from "./reports.controller";
+import type { PdfRenderer } from "./reports.pdf";
 import {
   attendanceExportQuerySchema,
   attendanceReportQuerySchema,
@@ -16,10 +17,11 @@ import { createReportsService } from "./reports.service";
 interface Deps {
   db: AppDatabase;
   authenticate: RequestHandler;
+  pdfRenderer?: PdfRenderer;
 }
 
-export function createReportsRouter({ db, authenticate }: Deps): Router {
-  const controller = createReportsController(createReportsService(db));
+export function createReportsRouter({ db, authenticate, pdfRenderer }: Deps): Router {
+  const controller = createReportsController(createReportsService(db), pdfRenderer);
   const adminOnly = authorize("ADMIN");
 
   const router = Router();

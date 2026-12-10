@@ -2,11 +2,15 @@
   "name": "quran-school-backend",
   "version": "0.1.0",
   "private": true,
+  "author": "Quran School",
   "description": "Quran School Management System - backend (host-client, LAN, offline-first)",
   "main": "dist/src/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
+    "build:assets": "node scripts/copy-runtime-assets.mjs",
+    "build:web": "node scripts/prepare-web.mjs",
+    "build:desktop": "npm run build && npm run build:assets && npm run build:web",
     "start": "node dist/src/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -15,7 +19,14 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "admin:create": "tsx src/scripts/createAdmin.ts",
     "seed:test": "tsx src/scripts/seedTestData.ts",
-    "seed:docker": "docker exec -i backend-api node dist/src/scripts/seedTestData.js"
+    "seed:docker": "docker exec -i backend-api node dist/src/scripts/seedTestData.js",
+    "desktop": "electron desktop/main.js",
+    "desktop:dev": "npm run build:desktop && electron desktop/main.js",
+    "dist:win": "npm run build:desktop && electron-builder --config desktop/electron-builder.yml --win",
+    "dist:linux": "npm run build:desktop && electron-builder --config desktop/electron-builder.yml --linux",
+    "dist:linux:dir": "npm run build:desktop && electron-builder --config desktop/electron-builder.yml --linux --dir",
+    "rebuild:electron": "electron-builder install-app-deps",
+    "rebuild:node": "npm rebuild better-sqlite3"
   },
   "engines": {
     "node": ">=20"
@@ -32,6 +43,7 @@
     "pino": "^9.5.0",
     "pino-http": "^10.3.0",
     "puppeteer-core": "^24.43.1",
+    "qrcode": "^1.5.4",
     "zod": "^3.23.8"
   },
   "devDependencies": {
@@ -41,6 +53,8 @@
     "@types/node": "^22.20.5",
     "@types/supertest": "^6.0.2",
     "drizzle-kit": "^0.31.11",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "pino-pretty": "^13.0.0",
     "supertest": "^7.0.0",
     "tsx": "^4.19.2",
