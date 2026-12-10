@@ -275,10 +275,15 @@ export function buildIncomeExport(
     data.summary.month !== undefined
       ? `${data.summary.year}-${pad(data.summary.month)}`
       : String(data.summary.year);
+  const toCurrencyUnits = (amountMinor: number) => amountMinor / 100;
+  const currency = data.summary.currency;
   const summary: SummaryItem[] = [
     { label: "الفترة", value: label },
-    { label: "العملة", value: data.summary.currency },
-    { label: "إجمالي الإيرادات (بالوحدات الصغرى)", value: data.summary.totalIncomeMinor },
+    { label: "العملة", value: currency },
+    {
+      label: `إجمالي الإيرادات (${currency})`,
+      value: toCurrencyUnits(data.summary.totalIncomeMinor),
+    },
     { label: "عدد الدفعات", value: data.summary.totalPayments },
     { label: "عدد الطلاب الذين سددوا", value: data.summary.totalStudents },
   ];
@@ -287,7 +292,7 @@ export function buildIncomeExport(
   const monthlyRows = data.monthly.map((row) => [
     `${data.summary.year}-${pad(row.month)}`,
     row.paymentCount,
-    row.amountMinor,
+    toCurrencyUnits(row.amountMinor),
     total === 0 ? "0%" : formatRate(Math.round((row.amountMinor / total) * 10000) / 100),
   ]);
 
@@ -295,7 +300,7 @@ export function buildIncomeExport(
     `${student.firstName} ${student.lastName}`,
     student.groupName ?? "-",
     student.paymentCount,
-    student.totalIncomeMinor,
+    toCurrencyUnits(student.totalIncomeMinor),
     student.lastPaymentDate,
   ]);
 
@@ -303,7 +308,7 @@ export function buildIncomeExport(
     title: "تقرير الإيرادات",
     meta: [
       { label: "الفترة", value: label },
-      { label: "العملة", value: data.summary.currency },
+      { label: "العملة", value: currency },
     ],
     generatedAt: generatedAt(),
     school: data.school,
@@ -314,7 +319,7 @@ export function buildIncomeExport(
         columns: [
           { header: "الشهر", weight: 1.2, format: "ltr" },
           { header: "عدد الدفعات", weight: 1, format: "number" },
-          { header: "المبلغ (بالوحدات الصغرى)", weight: 1.4, format: "number" },
+          { header: `المبلغ (${currency})`, weight: 1.4, format: "number" },
           { header: "النسبة", weight: 0.8, format: "number" },
         ],
         rows: monthlyRows,
@@ -325,7 +330,7 @@ export function buildIncomeExport(
           { header: "الطالب", weight: 2.4 },
           { header: "المجموعة", weight: 1.8 },
           { header: "عدد الدفعات", weight: 0.9, format: "number" },
-          { header: "الإجمالي (بالوحدات الصغرى)", weight: 1.3, format: "number" },
+          { header: `الإجمالي (${currency})`, weight: 1.3, format: "number" },
           { header: "آخر دفعة", weight: 1.1, format: "ltr" },
         ],
         rows: studentRows,

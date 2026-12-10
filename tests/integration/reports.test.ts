@@ -650,20 +650,22 @@ describe("reports", () => {
     expect(incomeCsv.headers["content-disposition"]).toContain(
       "income-report-2020-11.csv",
     );
-    expect(incomeCsv.text).toContain("إجمالي الإيرادات (بالوحدات الصغرى),200000");
+    expect(incomeCsv.text).toContain(
+      `إجمالي الإيرادات (${env.PAYMENT_CURRENCY}),2000`,
+    );
     expect(incomeCsv.text).toContain("عدد الدفعات,2");
     expect(incomeCsv.text).toContain("عدد الطلاب الذين سددوا,2");
     expect(incomeCsv.text).toContain("التفصيل الشهري");
-    expect(incomeCsv.text).toContain("2020-11,2,200000,100%");
+    expect(incomeCsv.text).toContain("2020-11,2,2000,100%");
     expect(incomeCsv.text).toContain("التفصيل حسب الطالب");
     expect(incomeCsv.text).toContain(
-      "الطالب,المجموعة,عدد الدفعات,الإجمالي (بالوحدات الصغرى),آخر دفعة",
+      `الطالب,المجموعة,عدد الدفعات,الإجمالي (${env.PAYMENT_CURRENCY}),آخر دفعة`,
     );
     expect(incomeCsv.text).toContain(
-      `${String(s1.firstName)} ${String(s1.lastName)},${String(g1.name)},1,150000,2020-11-01`,
+      `${String(s1.firstName)} ${String(s1.lastName)},${String(g1.name)},1,1500,2020-11-01`,
     );
     expect(incomeCsv.text).toContain(
-      `${String(s2.firstName)} ${String(s2.lastName)},${String(g1.name)},1,50000,2020-11-15`,
+      `${String(s2.firstName)} ${String(s2.lastName)},${String(g1.name)},1,500,2020-11-15`,
     );
 
     const incomePdf = await h.api(
