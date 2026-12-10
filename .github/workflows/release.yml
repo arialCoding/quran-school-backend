@@ -34,6 +34,9 @@ jobs:
         with:
           repository: arialCoding/quran-school
           path: frontend
+          token: ${{ secrets.FRONTEND_TOKEN }}
+          persist-credentials: false
+          ref: ${{ inputs.frontend_ref || github.ref_name }}
 
       - name: Use Node.js 22
         uses: actions/setup-node@v4
@@ -81,5 +84,27 @@ jobs:
           path: |
             release/*.exe
             release/*.AppImage
-            release/*.deb
           if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download platform installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '*-installers'
+          path: release-files
+          merge-multiple: true
+
+      - name: Publish release with installers
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Quran School ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: release-files/*

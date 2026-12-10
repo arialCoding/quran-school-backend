@@ -68,13 +68,6 @@ linux:
   target:
     - target: AppImage
       arch: [x64]
-    - target: deb
-      arch: [x64]
 
 appImage:
   artifactName: QuranSchool-${version}-${arch}.${ext}
-
-deb:
-  artifactName: QuranSchool-${version}-${arch}.${ext}
-  priority: optional
-  afterInstall: desktop/linux-after-install.sh
